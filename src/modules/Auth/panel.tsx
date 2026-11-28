@@ -71,12 +71,12 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4 sm:p-6 font-sans selection:bg-emerald-600 selection:text-white">
-      {/* Single Seamless White Card (No difference between left & right containers) */}
-      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-[0_20px_50px_-15px_rgba(15,23,42,0.08)] border border-slate-200/70 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center">
+    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 font-sans selection:bg-emerald-600 selection:text-white" style={{ backgroundColor: "#ddebdd" }}>
+      {/* Uniform Color Card Container */}
+      <div className="w-full max-w-5xl rounded-3xl shadow-[0_20px_50px_-15px_rgba(15,23,42,0.08)] border border-emerald-200/70 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center" style={{ backgroundColor: "#ddebdd" }}>
         
         {/* Left Side: Municipal Office Calculation Cartoon */}
-        <div className="lg:col-span-6 bg-white p-6 sm:p-10 flex items-center justify-center">
+        <div className="lg:col-span-6 p-6 sm:p-10 flex items-center justify-center" style={{ backgroundColor: "#ddebdd" }}>
           {!imgFailed ? (
             <img
               src={municipalCartoonImg}
@@ -86,7 +86,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
               className="w-full max-w-md h-auto object-contain select-none"
             />
           ) : (
-            <div className="w-full max-w-sm py-14 px-6 bg-slate-50 rounded-2xl flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-full max-w-sm py-14 px-6 bg-emerald-100/60 rounded-2xl flex flex-col items-center justify-center text-center gap-3">
               <div className="flex items-center gap-3 text-emerald-600">
                 <Building2 className="w-10 h-10" />
                 <Calculator className="w-9 h-9 text-amber-500" />
@@ -98,8 +98,8 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
           )}
         </div>
 
-        {/* Right Side: Clean, Simple Login Form on Matching White Canvas */}
-        <div className="lg:col-span-6 bg-white px-6 py-8 sm:px-12 sm:py-12 lg:pr-14 lg:pl-6 flex flex-col justify-between">
+        {/* Right Side: Uniform Color Login Form Canvas */}
+        <div className="lg:col-span-6 px-6 py-8 sm:px-12 sm:py-12 lg:pr-14 lg:pl-6 flex flex-col justify-between" style={{ backgroundColor: "#ddebdd" }}>
           <div className="w-full max-w-sm mx-auto">
             <div className="text-center mb-8">
               <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">

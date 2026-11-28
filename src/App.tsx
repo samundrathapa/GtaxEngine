@@ -821,6 +821,7 @@ export default function App() {
 
       {/* Main Sidebar */}
       <aside
+        style={{ backgroundColor: "#ddebdd", borderColor: "#cce0cc" }}
         className={`fixed lg:sticky top-0 left-0 z-50 h-screen flex flex-col justify-between border-r transition-all duration-300 ease-in-out ${
           themeStyle.sidebarBg
         } ${
