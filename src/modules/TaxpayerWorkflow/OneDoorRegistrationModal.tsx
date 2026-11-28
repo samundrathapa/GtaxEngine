@@ -284,6 +284,53 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
     }
   };
 
+  // Voice Action 3-parameter listener
+  useEffect(() => {
+    const handleVoiceAction = (e: any) => {
+      const { action, input_value, field_name } = e.detail || {};
+      if (action === "add" || action === "set" || action === "update") {
+        const fn = (field_name || "").toLowerCase();
+        if (fn.includes("code") || fn.includes("taxpayer")) {
+          codeEditedRef.current = true;
+          setTpForm((p: any) => ({ ...p, code: input_value }));
+        } else if (fn.includes("name") || fn.includes("fullname") || fn.includes("fullanme")) {
+          setTpForm((p: any) => ({ ...p, fullanme: input_value }));
+        } else if (fn.includes("mobile") || fn.includes("phone")) {
+          setTpForm((p: any) => ({ ...p, mobile_no: input_value }));
+        } else if (fn.includes("email")) {
+          setTpForm((p: any) => ({ ...p, email: input_value }));
+        } else if (fn.includes("ward")) {
+          setTpForm((p: any) => ({ ...p, ward_no: Number(input_value) || 1 }));
+        } else if (fn.includes("pan")) {
+          setTpForm((p: any) => ({ ...p, pan_vat_no: input_value }));
+        } else if (fn.includes("citizenship")) {
+          setTpForm((p: any) => ({ ...p, citizenship_no: input_value }));
+        } else if (fn.includes("kitta")) {
+          setLandForm((p: any) => ({ ...p, kitta_number: input_value }));
+        } else if (fn.includes("moth")) {
+          setLandForm((p: any) => ({ ...p, moth_number: input_value }));
+        } else if (fn.includes("area")) {
+          setLandForm((p: any) => ({ ...p, area_sqfeet: Number(input_value) || 1369 }));
+        } else if (fn.includes("house")) {
+          setHouseForm((p: any) => ({ ...p, house_no: input_value }));
+        } else if (fn.includes("plinth")) {
+          setHouseForm((p: any) => ({ ...p, plinth_area: Number(input_value) || 1200 }));
+        } else if (fn.includes("floor")) {
+          setFloorForm((p: any) => ({ ...p, floor_no: Number(input_value) || 0 }));
+        }
+      } else if (action === "save") {
+        const dummyEvent = { preventDefault: () => {} } as any;
+        if (currentStep === 1) handleSaveTaxpayerAndContinue(dummyEvent);
+        else if (currentStep === 2) handleAddLandParcel(dummyEvent);
+        else if (currentStep === 3) handleAddHouseStructure(dummyEvent);
+        else if (currentStep === 4) handleAddFloorSlab(dummyEvent);
+      }
+    };
+
+    window.addEventListener("gtax:voice_action", handleVoiceAction);
+    return () => window.removeEventListener("gtax:voice_action", handleVoiceAction);
+  }, [currentStep, tpForm, landForm, houseForm, floorForm]);
+
   // =========================================================================
   // STEP 1: SAVE TAXPAYER & CONTINUE TO LANDS
   // =========================================================================

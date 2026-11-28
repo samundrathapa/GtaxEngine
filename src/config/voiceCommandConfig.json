@@ -1,0 +1,41 @@
+{
+  "version": "1.0.0",
+  "description": "Voice-to-Action 3-Parameter Mapping for Taxpayer and Property Registration Fields",
+  "menus": [
+    {
+      "menu_name": "New Taxpayer (Step 1)",
+      "fields": [
+        { "field_name": "taxpayercode", "label": "Taxpayer Code", "sample_phrases": ["add tp-009 as taxpayercode", "set taxpayercode to TP-2081-0099"] },
+        { "field_name": "fullname", "label": "Full Name", "sample_phrases": ["add Rajesh Kumar as fullname", "set fullname to Sita Shrestha"] },
+        { "field_name": "mobile", "label": "Mobile Number", "sample_phrases": ["add 9841234567 as mobile", "set mobile to 9851000000"] },
+        { "field_name": "email", "label": "Email Address", "sample_phrases": ["add rajesh@gov.np as email"] },
+        { "field_name": "ward", "label": "Ward Number", "sample_phrases": ["add 3 as ward", "set ward to 1"] },
+        { "field_name": "pan", "label": "PAN / VAT Number", "sample_phrases": ["add 300019284 as pan"] },
+        { "field_name": "citizenship", "label": "Citizenship Number", "sample_phrases": ["add 27-01-78-01234 as citizenship"] }
+      ]
+    },
+    {
+      "menu_name": "Land Parcels (Step 2)",
+      "fields": [
+        { "field_name": "kitta", "label": "Kitta Number", "sample_phrases": ["add 412 as kitta", "set kitta to 249/A"] },
+        { "field_name": "moth", "label": "Moth Number", "sample_phrases": ["add M-12 as moth"] },
+        { "field_name": "landward", "label": "Land Ward Number", "sample_phrases": ["add 2 as landward"] },
+        { "field_name": "area", "label": "Area in Sq.Ft", "sample_phrases": ["add 1369 as area", "set area to 2500"] }
+      ]
+    },
+    {
+      "menu_name": "Building Structures (Step 3)",
+      "fields": [
+        { "field_name": "houseno", "label": "House Number", "sample_phrases": ["add H-101 as houseno"] },
+        { "field_name": "plinth", "label": "Plinth Area", "sample_phrases": ["add 1200 as plinth"] }
+      ]
+    },
+    {
+      "menu_name": "Floor Slabs (Step 4)",
+      "fields": [
+        { "field_name": "floorno", "label": "Floor Level", "sample_phrases": ["add 1 as floorno"] },
+        { "field_name": "floorarea", "label": "Floor Area (Sq.Ft)", "sample_phrases": ["add 1000 as floorarea"] }
+      ]
+    }
+  ]
+}

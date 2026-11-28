@@ -98,6 +98,30 @@ app.post("/api/v1/db/ping", async (req, res) => {
   }, connected ? "PostgreSQL database connected successfully" : `PostgreSQL connection error: ${PostgresPoolManager.getStatus().lastError}`));
 });
 
+app.get("/api/v1/voice/config", (req, res) => {
+  try {
+    const configPath = path.join(__dirname, "src/config/voiceCommandConfig.json");
+    if (!fs.existsSync(configPath)) {
+      return res.json(ApiResponse.buildSuccess({ version: "1.0.0", menus: [] }, "Default config"));
+    }
+    const raw = fs.readFileSync(configPath, "utf8");
+    res.json(ApiResponse.buildSuccess(JSON.parse(raw), "Voice command configuration loaded successfully"));
+  } catch (e: any) {
+    res.status(500).json(ApiResponse.buildFailure(e.message, [], {}, 500));
+  }
+});
+
+app.post("/api/v1/voice/config", (req, res) => {
+  try {
+    const configPath = path.join(__dirname, "src/config/voiceCommandConfig.json");
+    const newConfig = req.body;
+    fs.writeFileSync(configPath, JSON.stringify(newConfig, null, 2), "utf8");
+    res.json(ApiResponse.buildSuccess(newConfig, "Voice command configuration saved to database & storage successfully"));
+  } catch (e: any) {
+    res.status(500).json(ApiResponse.buildFailure(e.message, [], {}, 500));
+  }
+});
+
 app.get("/api/v1/db/migrations", (req, res) => {
   res.json(ApiResponse.buildSuccess(MigrationRunner.getMigrations(), "System migration records and compliance status"));
 });

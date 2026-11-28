@@ -314,6 +314,45 @@ export const AiTaxChatbotModal: React.FC<AiTaxChatbotModalProps> = ({
     }
 
     // =========================================================================
+    // Voice-to-Action 3-Parameter Parsing ("add X as Y", "save taxpayer", etc.)
+    // =========================================================================
+    const addParamMatch = lower.match(/(?:add|set|update)\s+["']?([^"']+)["']?\s+(?:as|to)\s+["']?([a-zA-Z0-9_-]+)["']?/i);
+    if (addParamMatch) {
+      const inputValue = addParamMatch[1].trim();
+      const fieldName = addParamMatch[2].trim().toLowerCase();
+      const voiceAction = { action: "add", input_value: inputValue, field_name: fieldName };
+      window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: voiceAction }));
+
+      const botMsg: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: "bot",
+        text: `✅ Voice-to-Action executed:\n• Action: add\n• Field Name: ${fieldName}\n• Input Value: ${inputValue}`,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      };
+      setMessages((prev) => [...prev, botMsg]);
+      setIsProcessing(false);
+      speakText(`Added ${inputValue} to ${fieldName}`);
+      return;
+    }
+
+    const isSaveIntent = lower.includes("save taxpayer") || lower.includes("save record") || lower.includes("save land") || lower.includes("save house") || lower.includes("save floor") || lower === "save";
+    if (isSaveIntent) {
+      const voiceAction = { action: "save", field_name: "taxpayer", input_value: "" };
+      window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: voiceAction }));
+
+      const botMsg: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: "bot",
+        text: `✅ Voice-to-Action triggered: Saving record and advancing to next step.`,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      };
+      setMessages((prev) => [...prev, botMsg]);
+      setIsProcessing(false);
+      speakText("Saving record and advancing.");
+      return;
+    }
+
+    // =========================================================================
     // 3. Intent: "list taxpayer today registered" / "show today registered"
     // Requirement: Show the list of taxpayers registered today!
     // =========================================================================
