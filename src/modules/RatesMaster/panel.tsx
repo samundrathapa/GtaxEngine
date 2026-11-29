@@ -328,12 +328,19 @@ export const RatesMasterPanel: React.FC<RatesMasterPanelProps> = ({
     { id: "construction_type", label: "Construction Types", sub: "Building structure classifications", icon: Building, count: masters.constructionTypes.length, group: "masters" },
     { id: "land_nature", label: "Land Nature", sub: "Zoning & residential classifications", icon: Trees, count: masters.landNatures.length, group: "masters" },
 
-    // RBAC Group
-    { id: "company", label: "Company Profiles", sub: "Municipal organization entity", icon: Landmark, count: masters.companies.length, group: "rbac" },
-    { id: "application_setting", label: "Application Settings", sub: "Global system configuration", icon: Settings, count: masters.applicationSettings.length, group: "rbac" }
+    // Settings & Organization Group
+    { id: "company", label: pickLang(currentLang, "Company Setting", "कम्पनी सेटिङ"), sub: "Municipal organization entity & profile", icon: Landmark, count: masters.companies.length, group: "rbac" },
+    { id: "application_setting", label: pickLang(currentLang, "Application Setting", "एप्लिकेसन सेटिङ"), sub: "Global system configuration & defaults", icon: Settings, count: masters.applicationSettings.length, group: "rbac" }
   ];
 
-  const settingsTabOrder: RateTab[] = ["fiscal_year", "unit", "company", "construction_type"];
+  const settingsTabOrder: RateTab[] = [
+    "company",
+    "application_setting",
+    "fiscal_year",
+    "unit",
+    "construction_type",
+    "land_nature"
+  ];
   const tabConfigs =
     filterGroup === "settings"
       ? settingsTabOrder
@@ -626,19 +633,19 @@ export const RatesMasterPanel: React.FC<RatesMasterPanelProps> = ({
     switch (activeTab) {
       case "company":
         return {
-          title: pickLang(currentLang, "Company Profile", "संस्था / पालिका विवरण"),
-          subtitle: "",
+          title: pickLang(currentLang, "Company Setting", "कम्पनी सेटिङ"),
+          subtitle: pickLang(currentLang, "Municipal organization entity profile, address, contact, and PAN/VAT numbers", "संस्था तथा पालिकाको विवरण"),
           icon: Landmark,
           iconColor: "text-amber-500",
-          addLabel: "Add Company / Ward Profile"
+          addLabel: pickLang(currentLang, "Add Company Setting", "कम्पनी विवरण थप्नुहोस्")
         };
       case "application_setting":
         return {
-          title: pickLang(currentLang, "Application Settings", "प्रणाली सेटिङ"),
-          subtitle: "Global municipal configuration, active fiscal year & default taxation parameters",
+          title: pickLang(currentLang, "Application Setting", "एप्लिकेसन सेटिङ"),
+          subtitle: pickLang(currentLang, "Global municipal configuration, active fiscal year & default taxation parameters", "प्रणाली कन्फिगरेसन तथा कर निर्धारण प्यारामिटर"),
           icon: Settings,
           iconColor: "text-indigo-600",
-          addLabel: "Add Setting Record"
+          addLabel: pickLang(currentLang, "Add Application Setting", "नयाँ सेटिङ थप्नुहोस्")
         };
       case "fiscal_year":
         return {

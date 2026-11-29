@@ -73,7 +73,8 @@ import {
   TrendingUp,
   KeyRound,
   RefreshCw,
-  UserPlus
+  UserPlus,
+  Trees
 } from "lucide-react";
 
 type NavigationTab =
@@ -219,7 +220,7 @@ export default function App() {
 
   // Rate, Settings & RBAC Tab State
   const [rateSubTab, setRateSubTab] = useState<RateTab>(initialRoute.rateTab || "land_rate");
-  const [settingsSubTab, setSettingsSubTab] = useState<RateTab>(initialRoute.settingsTab || "fiscal_year");
+  const [settingsSubTab, setSettingsSubTab] = useState<RateTab>(initialRoute.settingsTab || "company");
   const [mastersSubTab, setMastersSubTab] = useState<RateTab>(initialRoute.mastersTab || "fiscal_year");
   const [rbacSubTab, setRbacSubTab] = useState<RbacTab>(initialRoute.rbacTab || "user");
   const [roleSubTab, setRoleSubTab] = useState<"roles" | "user_rights">("roles");
@@ -954,22 +955,127 @@ export default function App() {
               </button>
             )}
 
-            {/* 6. Settings (Tab Menu: Fiscal Year, Measurement Unit, Company Profiles, Construction Types) */}
+            {/* 6. Settings (Company Setting, Application Setting, Fiscal Year, Measurement Unit, Construction Types, Land Nature) */}
             {(hasMenuRight(session, "master") || hasMenuRight(session, "company")) && (
-              <button
-                onClick={() => {
-                  setActiveTab("settings");
-                  setSidebarOpen(false);
-                }}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                  activeTab === "settings" || activeTab === "masters"
-                    ? "bg-slate-200/75 text-slate-950 font-bold border border-slate-300/60"
-                    : "bg-transparent text-slate-600 hover:text-slate-950 hover:bg-slate-100/60 font-normal border border-transparent"
-                }`}
-              >
-                <Settings className="w-4 h-4 text-cyan-600 shrink-0" />
-                <span className="text-sm">Settings</span>
-              </button>
+              <div className="space-y-0.5">
+                <button
+                  onClick={() => {
+                    setActiveTab("settings");
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    activeTab === "settings" || activeTab === "masters"
+                      ? "bg-slate-200/75 text-slate-950 font-bold border border-slate-300/60"
+                      : "bg-transparent text-slate-600 hover:text-slate-950 hover:bg-slate-100/60 font-normal border border-transparent"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Settings className="w-4 h-4 text-cyan-600 shrink-0" />
+                    <span className="text-sm">Settings</span>
+                  </div>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${
+                      activeTab === "settings" ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {/* Submenu for Settings */}
+                {activeTab === "settings" && (
+                  <div className="pl-4 pr-1 py-1 space-y-0.5 border-l-2 border-emerald-400/60 ml-3">
+                    <button
+                      onClick={() => {
+                        setActiveTab("settings");
+                        setSettingsSubTab("company");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors cursor-pointer text-left whitespace-nowrap ${
+                        settingsSubTab === "company"
+                          ? "bg-emerald-700 text-white font-bold shadow-2xs"
+                          : "text-slate-700 hover:text-slate-950 hover:bg-slate-200/60 font-medium"
+                      }`}
+                    >
+                      <Landmark className="w-3.5 h-3.5 shrink-0" />
+                      <span>Company Setting</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveTab("settings");
+                        setSettingsSubTab("application_setting");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors cursor-pointer text-left whitespace-nowrap ${
+                        settingsSubTab === "application_setting"
+                          ? "bg-emerald-700 text-white font-bold shadow-2xs"
+                          : "text-slate-700 hover:text-slate-950 hover:bg-slate-200/60 font-medium"
+                      }`}
+                    >
+                      <Settings className="w-3.5 h-3.5 shrink-0" />
+                      <span>Application Setting</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveTab("settings");
+                        setSettingsSubTab("fiscal_year");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors cursor-pointer text-left whitespace-nowrap ${
+                        settingsSubTab === "fiscal_year"
+                          ? "bg-emerald-700 text-white font-bold shadow-2xs"
+                          : "text-slate-700 hover:text-slate-950 hover:bg-slate-200/60 font-medium"
+                      }`}
+                    >
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      <span>Fiscal Year</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveTab("settings");
+                        setSettingsSubTab("unit");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors cursor-pointer text-left whitespace-nowrap ${
+                        settingsSubTab === "unit"
+                          ? "bg-emerald-700 text-white font-bold shadow-2xs"
+                          : "text-slate-700 hover:text-slate-950 hover:bg-slate-200/60 font-medium"
+                      }`}
+                    >
+                      <Sliders className="w-3.5 h-3.5 shrink-0" />
+                      <span>Measurement Unit</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveTab("settings");
+                        setSettingsSubTab("construction_type");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors cursor-pointer text-left whitespace-nowrap ${
+                        settingsSubTab === "construction_type"
+                          ? "bg-emerald-700 text-white font-bold shadow-2xs"
+                          : "text-slate-700 hover:text-slate-950 hover:bg-slate-200/60 font-medium"
+                      }`}
+                    >
+                      <Building className="w-3.5 h-3.5 shrink-0" />
+                      <span>Construction Types</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveTab("settings");
+                        setSettingsSubTab("land_nature");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors cursor-pointer text-left whitespace-nowrap ${
+                        settingsSubTab === "land_nature"
+                          ? "bg-emerald-700 text-white font-bold shadow-2xs"
+                          : "text-slate-700 hover:text-slate-950 hover:bg-slate-200/60 font-medium"
+                      }`}
+                    >
+                      <Trees className="w-3.5 h-3.5 shrink-0" />
+                      <span>Land Nature</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
 
             {/* 7. RBAC (Tab Menu: User, Role, Right) */}
