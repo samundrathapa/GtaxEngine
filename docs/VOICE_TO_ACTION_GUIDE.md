@@ -230,3 +230,23 @@ Users and administrators can configure voice commands directly in the applicatio
    - Always render visual feedback (`statusMsg`) or audible speech feedback when a voice action modifies a field so the user knows the input succeeded.
 4. **Direct Save Confirmation:**
    - Support a `direct: boolean` flag in your save handlers so voice-triggered saves bypass unnecessary confirmation dialogs and immediately commit the record.
+
+---
+
+## 8. Continuous Hands-Free Auto Voice Mode (No Re-Clicking Required)
+
+In GTAX, operators do **not** need to click the microphone icon repeatedly for every command.
+
+### How Auto-Voice Works Hands-Free:
+1. **Always-Listening Loop:** When Auto Voice is turned on, `recognition.continuous = true` is engaged. An auto-restart watcher continuously monitors the speech engine and automatically restarts listening whenever a command finishes or after silence periods.
+2. **Multi-Action Flow:**
+   - Say `"open taxpayer"` ➔ Registration opens, Auto Voice stays listening.
+   - Say `"add tp-009 as taxpayercode"` ➔ Code fills, Auto Voice stays listening.
+   - Say `"add rajesh as fullname"` ➔ Name fills, Auto Voice stays listening.
+   - Say `"add 9841234567 as mobile"` ➔ Mobile fills, Auto Voice stays listening.
+   - Say `"save taxpayer"` ➔ Taxpayer record saves, auto-advances to Land Entry, Auto Voice stays listening.
+   - Say `"add 412 as kitta"` ➔ Kitta number fills, Auto Voice stays listening.
+   - Say `"save land"` ➔ Land parcel saves, auto-advances to House Entry, Auto Voice stays listening.
+3. **Echo Cancellation Guard:** While system TTS is audibly announcing confirmations (e.g. "Added Rajesh in Full Name"), microphone processing is temporarily suspended to prevent the microphone from accidentally capturing its own speaker feedback.
+4. **State Persistence:** The user's preference (`gtax_auto_voice`) is remembered in `localStorage` across page reloads.
+

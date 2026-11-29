@@ -322,6 +322,9 @@ export default function App() {
   const [isHeaderVoiceListening, setIsHeaderVoiceListening] = useState<boolean>(false);
   const [headerVoiceNotice, setHeaderVoiceNotice] = useState<string | null>(null);
   const headerRecognitionRef = useRef<any>(null);
+  const isContinuousVoiceRef = useRef<boolean>(false);
+  const isSpeakingAudioRef = useRef<boolean>(false);
+  const restartVoiceTimeoutRef = useRef<any>(null);
 
   // Live PostgreSQL Database Connection Inspector State
   const [dbStatus, setDbStatus] = useState<DbStatusData | null>(null);
@@ -490,9 +493,19 @@ export default function App() {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = currentLang === "nep" ? "ne-NP" : currentLang === "ind" ? "hi-IN" : "en-US";
+      isSpeakingAudioRef.current = true;
+      utterance.onend = () => {
+        setTimeout(() => {
+          isSpeakingAudioRef.current = false;
+        }, 400);
+      };
+      utterance.onerror = () => {
+        isSpeakingAudioRef.current = false;
+      };
       window.speechSynthesis.speak(utterance);
     } catch (e) {
       console.warn("TTS error", e);
+      isSpeakingAudioRef.current = false;
     }
   };
 
@@ -600,36 +613,43 @@ export default function App() {
     setIsAiChatbotOpen(true);
   };
 
-  const handleToggleHeaderVoice = () => {
+  // Continuous Speech Recognition Engine with Auto-Restart
+  const initAndStartRecognition = useCallback(() => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
       showError("Speech recognition is not supported in this browser. Please use Google Chrome or Microsoft Edge.");
-      return;
-    }
-
-    if (isHeaderVoiceListening) {
-      try {
-        headerRecognitionRef.current?.stop();
-      } catch (e) {}
       setIsHeaderVoiceListening(false);
-      setHeaderVoiceNotice(null);
+      isContinuousVoiceRef.current = false;
       return;
     }
 
     try {
+      if (headerRecognitionRef.current) {
+        try {
+          headerRecognitionRef.current.abort();
+        } catch (_) {}
+      }
+
       const recognition = new SpeechRecognition();
-      recognition.continuous = false;
+      recognition.continuous = true;
       recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
       recognition.lang = currentLang === "nep" ? "ne-NP" : currentLang === "ind" ? "hi-IN" : "en-US";
 
       recognition.onstart = () => {
         setIsHeaderVoiceListening(true);
-        setHeaderVoiceNotice("Listening... speak now ('open taxpayer', 'list taxpayer today registered', 'add landrate 1', 'close chat')");
+        setHeaderVoiceNotice("Auto Voice Active: Speak 'open taxpayer', 'add [val] as [field]', 'save taxpayer'...");
+        setTimeout(() => {
+          setHeaderVoiceNotice((prev) => (prev?.includes("Auto Voice Active") ? null : prev));
+        }, 3500);
       };
 
       recognition.onresult = (event: any) => {
+        // Prevent audio loopback while system TTS is speaking
+        if (isSpeakingAudioRef.current) return;
+
         let transcript = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
           transcript += event.results[i][0].transcript;
@@ -641,23 +661,133 @@ export default function App() {
       };
 
       recognition.onerror = (err: any) => {
-        console.warn("Header speech recognition error", err);
-        setIsHeaderVoiceListening(false);
-        setHeaderVoiceNotice("Voice command failed. Please try again.");
-        setTimeout(() => setHeaderVoiceNotice(null), 2500);
+        // 'no-speech' is normal silence during continuous hands-free listening
+        if (err?.error === "no-speech") return;
+
+        if (err?.error === "not-allowed" || err?.error === "service-not-allowed") {
+          console.warn("Microphone access denied:", err);
+          setIsHeaderVoiceListening(false);
+          isContinuousVoiceRef.current = false;
+          setHeaderVoiceNotice("Microphone permission denied.");
+          setTimeout(() => setHeaderVoiceNotice(null), 3000);
+          return;
+        }
+
+        // Auto-restart on transient errors if continuous mode is still enabled
+        if (isContinuousVoiceRef.current) {
+          clearTimeout(restartVoiceTimeoutRef.current);
+          restartVoiceTimeoutRef.current = setTimeout(() => {
+            if (isContinuousVoiceRef.current) {
+              try {
+                recognition.start();
+              } catch (_) {}
+            }
+          }, 300);
+        }
       };
 
       recognition.onend = () => {
-        setIsHeaderVoiceListening(false);
+        // Seamlessly auto-restart continuous listening without user clicking!
+        if (isContinuousVoiceRef.current) {
+          clearTimeout(restartVoiceTimeoutRef.current);
+          restartVoiceTimeoutRef.current = setTimeout(() => {
+            if (isContinuousVoiceRef.current) {
+              try {
+                recognition.start();
+              } catch (_) {
+                initAndStartRecognition();
+              }
+            }
+          }, 200);
+        } else {
+          setIsHeaderVoiceListening(false);
+        }
       };
 
       headerRecognitionRef.current = recognition;
       recognition.start();
     } catch (e) {
-      console.warn("Failed to start voice recognition", e);
-      setIsHeaderVoiceListening(false);
+      console.warn("Failed to start continuous speech recognition", e);
+      if (isContinuousVoiceRef.current) {
+        clearTimeout(restartVoiceTimeoutRef.current);
+        restartVoiceTimeoutRef.current = setTimeout(() => {
+          if (isContinuousVoiceRef.current) initAndStartRecognition();
+        }, 500);
+      } else {
+        setIsHeaderVoiceListening(false);
+      }
     }
-  };
+  }, [currentLang, showError]);
+
+  const handleToggleHeaderVoice = useCallback(() => {
+    if (isContinuousVoiceRef.current || isHeaderVoiceListening) {
+      // Toggle OFF
+      isContinuousVoiceRef.current = false;
+      clearTimeout(restartVoiceTimeoutRef.current);
+      try {
+        headerRecognitionRef.current?.stop();
+      } catch (_) {}
+      setIsHeaderVoiceListening(false);
+      localStorage.setItem("gtax_auto_voice", "false");
+      speakAudio("Auto voice paused.");
+      setHeaderVoiceNotice("Auto Voice Paused");
+      setTimeout(() => setHeaderVoiceNotice(null), 2000);
+    } else {
+      // Toggle ON
+      isContinuousVoiceRef.current = true;
+      localStorage.setItem("gtax_auto_voice", "true");
+      initAndStartRecognition();
+      speakAudio("Auto voice activated. Listening continuously for commands.");
+    }
+  }, [initAndStartRecognition, isHeaderVoiceListening]);
+
+  // Restore auto-voice on first interaction if saved as enabled
+  useEffect(() => {
+    const isAutoVoiceSaved = localStorage.getItem("gtax_auto_voice") === "true";
+    if (isAutoVoiceSaved && !isContinuousVoiceRef.current) {
+      const handleUserGesture = () => {
+        if (!isContinuousVoiceRef.current && localStorage.getItem("gtax_auto_voice") === "true") {
+          isContinuousVoiceRef.current = true;
+          initAndStartRecognition();
+        }
+      };
+      window.addEventListener("click", handleUserGesture, { once: true });
+      window.addEventListener("keydown", handleUserGesture, { once: true });
+      return () => {
+        window.removeEventListener("click", handleUserGesture);
+        window.removeEventListener("keydown", handleUserGesture);
+      };
+    }
+  }, [initAndStartRecognition]);
+
+  // Global listeners for gtax:start_voice, gtax:stop_voice, gtax:toggle_voice
+  useEffect(() => {
+    const onStartVoice = () => {
+      if (!isContinuousVoiceRef.current) {
+        isContinuousVoiceRef.current = true;
+        localStorage.setItem("gtax_auto_voice", "true");
+        initAndStartRecognition();
+      }
+    };
+    const onStopVoice = () => {
+      if (isContinuousVoiceRef.current) {
+        isContinuousVoiceRef.current = false;
+        clearTimeout(restartVoiceTimeoutRef.current);
+        try {
+          headerRecognitionRef.current?.stop();
+        } catch (_) {}
+        setIsHeaderVoiceListening(false);
+      }
+    };
+    window.addEventListener("gtax:start_voice", onStartVoice);
+    window.addEventListener("gtax:stop_voice", onStopVoice);
+    window.addEventListener("gtax:toggle_voice", handleToggleHeaderVoice);
+    return () => {
+      window.removeEventListener("gtax:start_voice", onStartVoice);
+      window.removeEventListener("gtax:stop_voice", onStopVoice);
+      window.removeEventListener("gtax:toggle_voice", handleToggleHeaderVoice);
+    };
+  }, [initAndStartRecognition, handleToggleHeaderVoice]);
 
   // Check saved session on mount and restore user's saved language/theme preference
   useEffect(() => {
@@ -1267,18 +1397,38 @@ export default function App() {
               </span>
             </button> }
 
-            {/* Quick Voice Command - Icon Only */}
+            {/* Auto Voice Command - Continuous Hands-Free */}
             <button
               onClick={handleToggleHeaderVoice}
-              className={`p-1.5 sm:p-2 rounded-xl border transition-all flex items-center justify-center group ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border transition-all cursor-pointer shadow-2xs group ${
                 isHeaderVoiceListening
-                  ? "bg-rose-500 text-white border-rose-600 shadow-md shadow-rose-500/30 animate-pulse"
-                  : "bg-white/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                  ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-500 shadow-md shadow-emerald-500/25 animate-pulse"
+                  : "bg-white/80 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300"
               }`}
-              title={isHeaderVoiceListening ? "Listening... click to stop" : "Voice Command"}
-              aria-label="Voice Command"
+              title={
+                isHeaderVoiceListening
+                  ? "Auto Voice ON (Always Listening across Open, Add, Save) - Click to Stop"
+                  : "Click to activate Auto Voice (Hands-free, no need to click every time)"
+              }
+              aria-label="Toggle Auto Voice Command"
             >
-              <Mic className={`w-4 h-4 ${isHeaderVoiceListening ? "text-white animate-bounce" : "text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform"}`} />
+              <div className="relative flex items-center justify-center">
+                {isHeaderVoiceListening && (
+                  <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping absolute" />
+                )}
+                <Mic
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isHeaderVoiceListening
+                      ? "text-white animate-bounce"
+                      : "text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform"
+                  }`}
+                />
+              </div>
+              <span className={`text-[11px] font-bold tracking-tight hidden sm:inline ${
+                isHeaderVoiceListening ? "text-white" : "text-slate-700 dark:text-slate-300 group-hover:text-emerald-700 dark:group-hover:text-emerald-400"
+              }`}>
+                {isHeaderVoiceListening ? "Auto Voice ON" : "Auto Voice"}
+              </span>
             </button>
 
             {/* AI Assistant - Icon Only */}
@@ -1478,14 +1628,23 @@ export default function App() {
 
 
       {/* Floating Voice Command Status Pill */}
-      {headerVoiceNotice && (
-        <div className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white border border-indigo-500/40 px-4 py-2 rounded-2xl shadow-xl backdrop-blur-md text-xs flex items-center gap-2.5 animate-in fade-in slide-in-from-top duration-200">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-          <Mic className="w-3.5 h-3.5 text-indigo-400" />
-          <span className="font-medium">{headerVoiceNotice}</span>
+      {(headerVoiceNotice || isHeaderVoiceListening) && (
+        <div className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white border border-emerald-500/50 px-4 py-2 rounded-2xl shadow-xl backdrop-blur-md text-xs flex items-center gap-2.5 animate-in fade-in slide-in-from-top duration-200">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0" />
+          <Mic className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span className="font-medium">
+            {headerVoiceNotice || "Auto Voice Active (Always Listening) - Speak 'add [value] as [field]' or 'save'"}
+          </span>
           <button
-            onClick={() => setHeaderVoiceNotice(null)}
-            className="ml-2 text-slate-400 hover:text-white p-0.5"
+            onClick={() => {
+              if (headerVoiceNotice) {
+                setHeaderVoiceNotice(null);
+              } else {
+                handleToggleHeaderVoice();
+              }
+            }}
+            className="ml-2 text-slate-400 hover:text-white p-0.5 cursor-pointer"
+            title={headerVoiceNotice ? "Dismiss notice" : "Pause Auto Voice"}
           >
             <X className="w-3.5 h-3.5" />
           </button>
