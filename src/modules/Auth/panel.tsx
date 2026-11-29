@@ -190,9 +190,9 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
                   </p>
                 </div>
               </div>
-              <p className="text-xs text-slate-600 mt-2">
+              {/* <p className="text-xs text-slate-600 mt-2">
                 Sign in with your official municipal credentials to access revenue and taxpayer assessments.
-              </p>
+              </p> */}
             </div>
 
             {/* Session Timeout Notice */}
@@ -292,7 +292,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
             </form>
 
             {/* Quick Demo Credentials for Fast Evaluation / Testing */}
-            <div className="mt-6 pt-5 border-t border-[#c6dfc6]">
+            {/* <div className="mt-6 pt-5 border-t border-[#c6dfc6]">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-2 flex items-center justify-between">
                 <span>Quick Demo Accounts / परीक्षण खाता</span>
                 <span className="text-[10px] text-emerald-800 font-mono">1-Click Fill</span>
@@ -325,7 +325,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
                   </div>
                 </button>
               </div>
-            </div>
+            </div> */}
 
             {/* Bottom Links */}
             <div className="mt-6 pt-3 flex items-center justify-center gap-3 text-xs text-slate-600">

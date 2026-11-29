@@ -58,9 +58,9 @@ export const RbacPanel: React.FC<RbacPanelProps> = ({
           <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
             RBAC Access Control
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          {/* <p className="text-xs text-slate-500 dark:text-slate-400">
             Manage system users, security roles, and user-wise menu permissions
-          </p>
+          </p> */}
         </div>
 
         <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
