@@ -90,13 +90,20 @@ The parser (`src/utils/voiceCommandParser.ts`) supports flexible human phrasing:
 - `add <input_value> <field_name>` (direct 3-parameter mode)  
   *(e.g., "add Rajesh fullname", "add tp-009 taxpayercode")*
 
-### B. Save & Navigation Patterns
-- `"save taxpayer"` / `"save record"`: Saves taxpayer and advances to Land entry.
-- `"save land"`: Saves the current land parcel.
-- `"save house"`: Saves the building structure.
-- `"save floor"`: Saves the floor slab.
-- `"open taxpayer"` / `"new taxpayer"`: Switches view to Taxpayer Registration.
-- `"close chat"`: Closes any open AI assistant modal.
+### B. Universal Save & All-Menu Navigation Patterns
+- **Context-Aware In-Form Save (works on ANY open form):**
+  - `"save"` / `"save record"` / `"save form"` / `"save changes"` / `"submit"`: Automatically saves whichever form or modal is currently open (Taxpayer Wizard Steps 1–5, Land/House/Floor, Rates, Settings, Company/Application Setting, Fiscal Year, Roles, User Rights, Calculation, Jurisdictions, Users) without switching screens or requiring `"save taxpayer"`.
+  - Entity-specific save still works: `"save taxpayer"`, `"save land"`, `"save house"`, `"save floor"`.
+- **All-Menu & Submenu Navigation (`"open <menu>"`, `"go to <menu>"`, `"switch to <menu>"`, `"show <menu>"`):**
+  - **Dashboard:** `"open dashboard"` / `"open home"`
+  - **New TaxPayer:** `"open taxpayer"` / `"open new taxpayer"` / `"new taxpayer"`
+  - **TaxPayers Directory:** `"open taxpayers"` / `"open taxpayer list"` / `"open taxpayer lands"` / `"open taxpayer houses"` / `"open taxpayer floors"`
+  - **Calculation:** `"open calculation"` / `"open calculator"` / `"open multi year"` / `"open history"` / `"open comparison"`
+  - **Rates:** `"open rates"` / `"open land rate"` / `"open malpot rate"` / `"open construction rate"` / `"open depreciation"` / `"open fine rebate"` / `"open property range"`
+  - **Settings:** `"open settings"` / `"open company setting"` / `"open application setting"` / `"open fiscal year"` / `"open measurement unit"` / `"open construction types"` / `"open land nature"`
+  - **RBAC:** `"open rbac"` / `"open users"` / `"open roles"` / `"open rights"`
+  - **Other Modules:** `"open logs"` / `"open reports"` / `"open jurisdictions"` / `"open ai agent"` / `"open sync"` / `"open architecture"` / `"open privacy"`
+  - **Chat:** `"open chat"` / `"close chat"`
 
 ---
 
@@ -247,6 +254,20 @@ In GTAX, operators do **not** need to click the microphone icon repeatedly for e
    - Say `"save taxpayer"` ➔ Taxpayer record saves, auto-advances to Land Entry, Auto Voice stays listening.
    - Say `"add 412 as kitta"` ➔ Kitta number fills, Auto Voice stays listening.
    - Say `"save land"` ➔ Land parcel saves, auto-advances to House Entry, Auto Voice stays listening.
-3. **Echo Cancellation Guard:** While system TTS is audibly announcing confirmations (e.g. "Added Rajesh in Full Name"), microphone processing is temporarily suspended to prevent the microphone from accidentally capturing its own speaker feedback.
+3. **Silent Visual Feedback Mode:** Audio TTS guidance is disabled by default so the system never interrupts the user by speaking aloud on every command; subtle visual toast notifications and field highlights confirm every fill.
 4. **State Persistence:** The user's preference (`gtax_auto_voice`) is remembered in `localStorage` across page reloads.
 
+---
+
+## 9. Click-on-Field Direct Voice Input (Zero-Boilerplate Mode)
+
+In addition to full 3-parameter commands (`"add rajesh as fullname"`), users can simply **click on any input field** and speak short values directly:
+
+- Click **Taxpayer Code** ➔ Say `"add 899"` or `"899"` ➔ Field immediately fills with `"899"`.
+- Click **Full Name** ➔ Say `"rajan"` or `"add rajan"` ➔ Field immediately fills with `"rajan"`.
+- Click **Mobile Number** ➔ Say `"9841234567"` ➔ Field immediately fills with `"9841234567"`.
+- Say `"clear"` ➔ Clears the currently active field.
+
+### How It Works Under the Hood:
+1. Global focus tracking (`focusin` / `mousedown`) monitors the currently active `<input>`, `<textarea>`, or `<select>` across any form in the app.
+2. When Auto Voice receives speech that is not a navigation/save/3-parameter command, `fillEditableElement()` strips optional leading action verbs (`add`, `set`, `input`, `enter`, `put`, `type`) and invokes React's native value setter + `input`/`change` bubbling events so controlled React state updates automatically in every form without custom wiring.

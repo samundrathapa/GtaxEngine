@@ -84,7 +84,7 @@ export const AiTaxChatbotModal: React.FC<AiTaxChatbotModalProps> = ({
   const [speechSupported, setSpeechSupported] = useState(true);
   const [voiceTranscript, setVoiceTranscript] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
 
   const recognitionRef = useRef<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -277,7 +277,6 @@ export const AiTaxChatbotModal: React.FC<AiTaxChatbotModalProps> = ({
     );
 
     if (isCloseChatIntent) {
-      speakText("Closing chat box.");
       setIsProcessing(false);
       onClose();
       return;
@@ -293,11 +292,6 @@ export const AiTaxChatbotModal: React.FC<AiTaxChatbotModalProps> = ({
       onOpenNewTaxpayer();
       window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: voiceAction }));
       setIsProcessing(false);
-      if (voiceAction.action === "save") {
-        speakText("Saving record and advancing.");
-      } else {
-        speakText(`Added ${voiceAction.input_value} in ${voiceAction.field_name}`);
-      }
       onClose();
       return;
     }
@@ -324,7 +318,6 @@ export const AiTaxChatbotModal: React.FC<AiTaxChatbotModalProps> = ({
     const isOpenTaxpayerIntent = openTaxpayerKeywords.some((kw) => lower === kw || lower.startsWith(kw + " ") || lower.endsWith(" " + kw));
 
     if (isOpenTaxpayerIntent) {
-      speakText("Opening Taxpayer Registration form and closing chat box.");
       onOpenNewTaxpayer();
       setIsProcessing(false);
       onClose();

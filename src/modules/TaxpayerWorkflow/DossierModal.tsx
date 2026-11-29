@@ -680,9 +680,10 @@ export const TaxpayerDossierModal: React.FC<TaxpayerDossierModalProps> = ({
   const sanitationFee = 200;
   const grandTotalTaxPayable = calculatedIptTax + sanitationFee;
 
-  const handleSaveCalculation = async () => {
+  const handleSaveCalculation = async (directOrEvent?: boolean | React.MouseEvent) => {
+    const direct = directOrEvent === true;
     if (!dossier?.taxpayer) return;
-    showConfirm("Do you want to save this property tax assessment calculation?", async () => {
+    const performSave = async () => {
       setIsSavingCalc(true);
       try {
         const res = await ApiController.saveCalculationMaster({
@@ -750,7 +751,13 @@ export const TaxpayerDossierModal: React.FC<TaxpayerDossierModalProps> = ({
       } finally {
         setIsSavingCalc(false);
       }
-    }, "Do you want to save?");
+    };
+
+    if (direct) {
+      await performSave();
+    } else {
+      showConfirm("Do you want to save this property tax assessment calculation?", performSave, "Do you want to save?");
+    }
   };
 
   const toggleSelectAllLands = () => {
@@ -1919,6 +1926,7 @@ export const TaxpayerDossierModal: React.FC<TaxpayerDossierModalProps> = ({
 
                       {canCalc && (
                         <button
+                          data-voice-save="true"
                           onClick={handleSaveCalculation}
                           disabled={isSavingCalc}
                           className="flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-black rounded-xl shadow-lg transition-colors text-xs"

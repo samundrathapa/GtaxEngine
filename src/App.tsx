@@ -44,7 +44,14 @@ import { useIdleSessionTimeout } from "./hooks/useIdleSessionTimeout.ts";
 import { IdleSessionWarningModal } from "./components/IdleSessionWarningModal.tsx";
 import { useMessageBox } from "./components/MessageBox.tsx";
 import { ApiController } from "./api/controller.ts";
-import { parseVoiceActionCommand } from "./utils/voiceCommandParser.ts";
+import {
+  parseVoiceActionCommand,
+  parseVoiceNavigationCommand,
+  triggerActiveFormSave,
+  isEditableFormElement,
+  fillEditableElement,
+  getElementVoiceLabel
+} from "./utils/voiceCommandParser.ts";
 import {
   LayoutDashboard,
   Layers,
@@ -325,6 +332,8 @@ export default function App() {
   const isContinuousVoiceRef = useRef<boolean>(false);
   const isSpeakingAudioRef = useRef<boolean>(false);
   const restartVoiceTimeoutRef = useRef<any>(null);
+  const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null>(null);
+  const executeVoiceCommandRef = useRef<(cmd: string) => void>(() => {});
 
   // Live PostgreSQL Database Connection Inspector State
   const [dbStatus, setDbStatus] = useState<DbStatusData | null>(null);
@@ -486,75 +495,163 @@ export default function App() {
 
   const t = translations[currentLang];
 
-  // Speech synthesis feedback helper
-  const speakAudio = (text: string) => {
-    if (!("speechSynthesis" in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = currentLang === "nep" ? "ne-NP" : currentLang === "ind" ? "hi-IN" : "en-US";
-      isSpeakingAudioRef.current = true;
-      utterance.onend = () => {
-        setTimeout(() => {
-          isSpeakingAudioRef.current = false;
-        }, 400);
-      };
-      utterance.onerror = () => {
-        isSpeakingAudioRef.current = false;
-      };
-      window.speechSynthesis.speak(utterance);
-    } catch (e) {
-      console.warn("TTS error", e);
-      isSpeakingAudioRef.current = false;
+  // Track last clicked/focused form field so simple voice commands ("rajan", "add 899") auto-fill it
+  useEffect(() => {
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as Element | null;
+      if (isEditableFormElement(target)) {
+        lastFocusedInputRef.current = target;
+      }
+    };
+
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-voice-preserve-focus="true"]')) {
+        return;
+      }
+      if (isEditableFormElement(target)) {
+        lastFocusedInputRef.current = target;
+        return;
+      }
+      // If user clicked a label associated with an input, focusin will set it right after
+      if (target.closest("label")) {
+        return;
+      }
+      lastFocusedInputRef.current = null;
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        lastFocusedInputRef.current = null;
+      }
+    };
+
+    document.addEventListener("focusin", handleFocusIn, true);
+    document.addEventListener("mousedown", handleMouseDown, true);
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn, true);
+      document.removeEventListener("mousedown", handleMouseDown, true);
+      document.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }, []);
+
+  // Clear focused input reference when switching main navigation tabs
+  useEffect(() => {
+    lastFocusedInputRef.current = null;
+  }, [activeTab]);
+
+  const getActiveEditableElement = () => {
+    if (typeof document !== "undefined" && isEditableFormElement(document.activeElement)) {
+      return document.activeElement;
     }
+    const candidate = lastFocusedInputRef.current;
+    if (
+      candidate &&
+      candidate.isConnected &&
+      isEditableFormElement(candidate) &&
+      (candidate.offsetParent !== null || candidate.getBoundingClientRect().width > 0)
+    ) {
+      return candidate;
+    }
+    return null;
+  };
+
+  // Voice audio guidance turned off (silent mode — visual UI feedback only)
+  const speakAudio = (_text: string) => {
+    isSpeakingAudioRef.current = false;
   };
 
   // Global voice command router
   const executeVoiceCommand = (command: string) => {
     const lower = command.toLowerCase().trim();
+    if (!lower) return;
 
-    // 0. Voice-to-Action 3-Parameter Check ("add X as Y", "save taxpayer", etc.)
-    // Evaluated FIRST so commands like "add rajesh as fullname" or "add tp-009 as taxpayercode"
-    // directly update fields and NEVER open the AI Tax Assistant modal!
-    const voiceAction = parseVoiceActionCommand(command);
-    if (voiceAction) {
-      if (activeTab !== "new_taxpayer") {
-        setActiveTab("new_taxpayer");
-      }
-      setIsAiChatbotOpen(false);
-      window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: voiceAction }));
-
-      if (voiceAction.action === "save") {
-        speakAudio("Saving record and advancing.");
-        setHeaderVoiceNotice("Voice Action: Saving Record & Advancing...");
-      } else {
-        const displayLabel = voiceAction.field_name;
-        speakAudio(`Added ${voiceAction.input_value} in ${displayLabel}`);
-        setHeaderVoiceNotice(`Voice Action: Set ${displayLabel} = "${voiceAction.input_value}"`);
-      }
-      setTimeout(() => setHeaderVoiceNotice(null), 3500);
+    // 0. Voice pause / stop command
+    if (
+      lower === "stop voice" ||
+      lower === "pause voice" ||
+      lower === "stop listening" ||
+      lower === "turn off voice"
+    ) {
+      isContinuousVoiceRef.current = false;
+      clearTimeout(restartVoiceTimeoutRef.current);
+      try {
+        headerRecognitionRef.current?.stop();
+      } catch (_) {}
+      setIsHeaderVoiceListening(false);
+      localStorage.setItem("gtax_auto_voice", "false");
+      setHeaderVoiceNotice("Auto Voice Paused");
+      setTimeout(() => setHeaderVoiceNotice(null), 2000);
       return;
     }
 
-    // 1. "open taxpayer" / "new taxpayer" -> opens taxpayer registration form and closes chat box
-    const isOpenTaxpayer =
-      lower === "open taxpayer" ||
-      lower === "open tax payer" ||
-      lower === "open new taxpayer" ||
-      lower === "open taxpayer form" ||
-      lower === "new taxpayer" ||
-      lower === "taxpayer registration" ||
-      lower === "नयाँ करदाता" ||
-      lower === "करदाता खोल्नुहोस्" ||
-      lower === "करदाता दर्ता";
+    // 0b. Confirm dialog voice confirmation ("yes", "confirm", "ok")
+    if (lower === "yes" || lower === "confirm" || lower === "ok" || lower === "proceed") {
+      const confirmBtn = document.querySelector<HTMLButtonElement>('[data-voice-confirm-yes="true"]');
+      if (confirmBtn && !confirmBtn.disabled) {
+        confirmBtn.click();
+        setHeaderVoiceNotice("Confirmed");
+        setTimeout(() => setHeaderVoiceNotice(null), 2000);
+        return;
+      }
+    }
 
-    if (isOpenTaxpayer) {
-      setActiveTab("new_taxpayer");
-      setIsAiChatbotOpen(false);
-      speakAudio("Opening taxpayer registration form.");
-      setHeaderVoiceNotice("Opened New TaxPayer Registration");
-      setTimeout(() => setHeaderVoiceNotice(null), 3000);
-      return;
+    // 1. All-Menu & Submenu Voice Navigation ("open dashboard", "open taxpayer", "open settings", "open company setting", "open rbac", "open logs", etc.)
+    const currentFocusedInput = getActiveEditableElement();
+    const navCmd = parseVoiceNavigationCommand(command, {
+      allowBareMenuNames: !currentFocusedInput
+    });
+
+    if (navCmd) {
+      if (navCmd.modal === "mobile_app") {
+        setIsFlutterMobileOpen(true);
+        setIsAiChatbotOpen(false);
+        setHeaderVoiceNotice(`Opened ${navCmd.label}`);
+        setTimeout(() => setHeaderVoiceNotice(null), 3000);
+        return;
+      }
+      if (navCmd.modal === "db_status") {
+        setIsDbStatusModalOpen(true);
+        setIsAiChatbotOpen(false);
+        setHeaderVoiceNotice(`Opened ${navCmd.label}`);
+        setTimeout(() => setHeaderVoiceNotice(null), 3000);
+        return;
+      }
+      if (navCmd.modal === "language_mapping") {
+        setIsDbColMapOpen(true);
+        setIsAiChatbotOpen(false);
+        setHeaderVoiceNotice(`Opened ${navCmd.label}`);
+        setTimeout(() => setHeaderVoiceNotice(null), 3000);
+        return;
+      }
+
+      if (navCmd.tab) {
+        const canAccess =
+          navCmd.tab === "privacy" ||
+          (navCmd.tab === "new_taxpayer"
+            ? Boolean(session && isNavTabAllowed(session, "new_taxpayer") && hasActionRight(session, "taxpayer", "new"))
+            : Boolean(session && isNavTabAllowed(session, navCmd.tab)));
+
+        if (!canAccess) {
+          setHeaderVoiceNotice(`Access Restricted: ${navCmd.label}`);
+          setTimeout(() => setHeaderVoiceNotice(null), 3000);
+          return;
+        }
+
+        setActiveTab(navCmd.tab);
+        if (navCmd.taxpayerSubView) setTaxpayerSubView(navCmd.taxpayerSubView);
+        if (navCmd.calculationTab) setCalculationTab(navCmd.calculationTab);
+        if (navCmd.rateTab) setRateSubTab(navCmd.rateTab);
+        if (navCmd.settingsTab) setSettingsSubTab(navCmd.settingsTab);
+        if (navCmd.rbacTab) setRbacSubTab(navCmd.rbacTab);
+
+        setIsAiChatbotOpen(false);
+        setHeaderVoiceNotice(`Opened ${navCmd.label}`);
+        setTimeout(() => setHeaderVoiceNotice(null), 3000);
+        return;
+      }
     }
 
     // 2. "close chat" / "close assistant" -> closes chat box
@@ -562,11 +659,9 @@ export default function App() {
       lower === "close chat" ||
       lower === "close assistant" ||
       lower === "close box" ||
-      lower.startsWith("close ") ||
       lower.includes("बन्द")
     ) {
       setIsAiChatbotOpen(false);
-      speakAudio("Closing chat assistant.");
       setHeaderVoiceNotice("Closed Assistant");
       setTimeout(() => setHeaderVoiceNotice(null), 2500);
       return;
@@ -576,7 +671,6 @@ export default function App() {
     if (lower === "open chat" || lower === "open assistant" || lower.startsWith("open assistant")) {
       setInitialChatQuery("");
       setIsAiChatbotOpen(true);
-      speakAudio("Opening AI Tax Assistant.");
       setHeaderVoiceNotice("Opened AI Tax Assistant");
       setTimeout(() => setHeaderVoiceNotice(null), 2500);
       return;
@@ -591,15 +685,80 @@ export default function App() {
     ) {
       setInitialChatQuery("list taxpayer today registered");
       setIsAiChatbotOpen(true);
-      speakAudio("Listing taxpayers registered today.");
       setHeaderVoiceNotice("Showing Today's Registered Taxpayers");
       setTimeout(() => setHeaderVoiceNotice(null), 3000);
       return;
     }
 
-    // 5. "add landrate 1 to land rate" -> opens chat and auto-inserts Land Rate
+    // 5. Explicit Voice-to-Action Check ("add X as Y", "save", "save taxpayer", etc.)
+    const voiceAction = parseVoiceActionCommand(command);
+    if (voiceAction) {
+      setIsAiChatbotOpen(false);
+
+      if (voiceAction.action === "save") {
+        // Stay on the current active form! Only jump to new_taxpayer if user explicitly said "save taxpayer"
+        // while not on a taxpayer form and with no open form/modal on screen.
+        const hasVisibleFormOrConfirm = Boolean(
+          document.querySelector(".fixed form, main form, [data-voice-confirm-yes='true'], [data-voice-save='true']")
+        );
+        if (
+          voiceAction.field_name === "taxpayer" &&
+          activeTab !== "new_taxpayer" &&
+          activeTab !== "taxpayer" &&
+          !hasVisibleFormOrConfirm
+        ) {
+          setActiveTab("new_taxpayer");
+        }
+
+        const actionDetail = { ...voiceAction, handled: false };
+        window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: actionDetail }));
+
+        if (!actionDetail.handled) {
+          const didTriggerSave = triggerActiveFormSave(currentFocusedInput);
+          setHeaderVoiceNotice(
+            didTriggerSave ? "Voice Action: Saving Current Form..." : "No active form found to save"
+          );
+        } else {
+          setHeaderVoiceNotice("Voice Action: Saving Current Form...");
+        }
+        setTimeout(() => setHeaderVoiceNotice(null), 3000);
+        return;
+      }
+
+      // Field input action ("add <value> as <field>")
+      const hasOpenModalForm = Boolean(document.querySelector(".fixed form"));
+      if (activeTab !== "new_taxpayer" && activeTab !== "taxpayer" && !hasOpenModalForm) {
+        setActiveTab("new_taxpayer");
+      }
+      window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: { ...voiceAction, handled: false } }));
+      setHeaderVoiceNotice(`Voice Action: Set ${voiceAction.field_name} = "${voiceAction.input_value}"`);
+      setTimeout(() => setHeaderVoiceNotice(null), 3000);
+      return;
+    }
+
+    // 6. Active/Focused Field Direct Fill:
+    // If user clicked on any form field (e.g., Taxpayer Code or Full Name),
+    // short commands like "rajan" or "add 899" fill that field directly without opening AI chat!
+    const activeInputEl = currentFocusedInput;
+    if (activeInputEl) {
+      const result = fillEditableElement(activeInputEl, command);
+      if (result.ok) {
+        const label = getElementVoiceLabel(activeInputEl);
+        setHeaderVoiceNotice(
+          result.appliedValue === ""
+            ? `Cleared ${label}`
+            : `${label}: "${result.appliedValue}"`
+        );
+        setTimeout(() => setHeaderVoiceNotice(null), 2500);
+        return;
+      }
+    }
+
+    // 7. "add landrate 1 to land rate" -> opens chat and auto-inserts Land Rate
     if (
-      (lower.includes("landrate") || lower.includes("land rate") || lower.includes("जग्गा दर"))
+      lower.includes("landrate") ||
+      lower.includes("land rate") ||
+      lower.includes("जग्गा दर")
     ) {
       setInitialChatQuery(command);
       setIsAiChatbotOpen(true);
@@ -612,6 +771,8 @@ export default function App() {
     setInitialChatQuery(command);
     setIsAiChatbotOpen(true);
   };
+
+  executeVoiceCommandRef.current = executeVoiceCommand;
 
   // Continuous Speech Recognition Engine with Auto-Restart
   const initAndStartRecognition = useCallback(() => {
@@ -640,14 +801,13 @@ export default function App() {
 
       recognition.onstart = () => {
         setIsHeaderVoiceListening(true);
-        setHeaderVoiceNotice("Auto Voice Active: Speak 'open taxpayer', 'add [val] as [field]', 'save taxpayer'...");
+        setHeaderVoiceNotice("Auto Voice Active: Click any field & speak (e.g. 'rajan', 'add 899', 'save')");
         setTimeout(() => {
           setHeaderVoiceNotice((prev) => (prev?.includes("Auto Voice Active") ? null : prev));
-        }, 3500);
+        }, 3000);
       };
 
       recognition.onresult = (event: any) => {
-        // Prevent audio loopback while system TTS is speaking
         if (isSpeakingAudioRef.current) return;
 
         let transcript = "";
@@ -656,7 +816,7 @@ export default function App() {
         }
         const clean = transcript.trim();
         if (clean) {
-          executeVoiceCommand(clean);
+          executeVoiceCommandRef.current(clean);
         }
       };
 
@@ -729,7 +889,7 @@ export default function App() {
       } catch (_) {}
       setIsHeaderVoiceListening(false);
       localStorage.setItem("gtax_auto_voice", "false");
-      speakAudio("Auto voice paused.");
+      speakAudio("");
       setHeaderVoiceNotice("Auto Voice Paused");
       setTimeout(() => setHeaderVoiceNotice(null), 2000);
     } else {
@@ -737,7 +897,6 @@ export default function App() {
       isContinuousVoiceRef.current = true;
       localStorage.setItem("gtax_auto_voice", "true");
       initAndStartRecognition();
-      speakAudio("Auto voice activated. Listening continuously for commands.");
     }
   }, [initAndStartRecognition, isHeaderVoiceListening]);
 
@@ -1399,6 +1558,9 @@ export default function App() {
 
             {/* Auto Voice Command - Continuous Hands-Free */}
             <button
+              type="button"
+              data-voice-preserve-focus="true"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={handleToggleHeaderVoice}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border transition-all cursor-pointer shadow-2xs group ${
                 isHeaderVoiceListening
@@ -1629,13 +1791,18 @@ export default function App() {
 
       {/* Floating Voice Command Status Pill */}
       {(headerVoiceNotice || isHeaderVoiceListening) && (
-        <div className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white border border-emerald-500/50 px-4 py-2 rounded-2xl shadow-xl backdrop-blur-md text-xs flex items-center gap-2.5 animate-in fade-in slide-in-from-top duration-200">
+        <div
+          data-voice-preserve-focus="true"
+          className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white border border-emerald-500/50 px-4 py-2 rounded-2xl shadow-xl backdrop-blur-md text-xs flex items-center gap-2.5 animate-in fade-in slide-in-from-top duration-200"
+        >
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0" />
           <Mic className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span className="font-medium">
-            {headerVoiceNotice || "Auto Voice Active (Always Listening) - Speak 'add [value] as [field]' or 'save'"}
+            {headerVoiceNotice || "Auto Voice ON — Click any field & speak ('rajan', 'add 899', 'save')"}
           </span>
           <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               if (headerVoiceNotice) {
                 setHeaderVoiceNotice(null);

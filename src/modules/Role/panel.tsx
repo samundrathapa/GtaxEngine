@@ -295,15 +295,15 @@ export const RolePanel: React.FC<RolePanelProps> = ({
     }));
   };
 
-  const handleSaveRole = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveRole = async (e?: React.FormEvent, direct: boolean = false) => {
+    if (e) e.preventDefault();
     if (!roleNameInput.trim()) {
       showError("Role name is required.");
       notifyError("Role name is required.");
       return;
     }
 
-    showConfirm("Do you want to save role details?", async () => {
+    const performSave = async () => {
       setSaving(true);
       try {
         if (selectedRoleId === "new") {
@@ -343,7 +343,13 @@ export const RolePanel: React.FC<RolePanelProps> = ({
       } finally {
         setSaving(false);
       }
-    }, "Do you want to save?");
+    };
+
+    if (direct) {
+      await performSave();
+    } else {
+      showConfirm("Do you want to save role details?", performSave, "Do you want to save?");
+    }
   };
 
   const handleDeleteRole = async (role: RoleItem) => {
@@ -361,9 +367,10 @@ export const RolePanel: React.FC<RolePanelProps> = ({
     }, "Do you want to delete?");
   };
 
-  const handleSaveUserRights = async () => {
+  const handleSaveUserRights = async (directOrEvent?: boolean | React.MouseEvent) => {
+    const direct = directOrEvent === true;
     if (!selectedUserId) return;
-    showConfirm("Do you want to save user menu and action rights?", async () => {
+    const performSave = async () => {
       setSaving(true);
       try {
         const res = await ApiController.saveUserRights(selectedUserId, {
@@ -389,8 +396,34 @@ export const RolePanel: React.FC<RolePanelProps> = ({
       } finally {
         setSaving(false);
       }
-    }, "Do you want to save?");
+    };
+
+    if (direct) {
+      await performSave();
+    } else {
+      showConfirm("Do you want to save user menu and action rights?", performSave, "Do you want to save?");
+    }
   };
+
+  useEffect(() => {
+    const handleVoiceSave = (e: any) => {
+      const { action } = e.detail || {};
+      if (action !== "save") return;
+      if (subTab === "roles") {
+        if (!isEditingSuperadminRole && (selectedRoleId === "new" ? canCreateRole : canEditRole)) {
+          if (e.detail) e.detail.handled = true;
+          handleSaveRole(undefined, true);
+        }
+      } else if (subTab === "user_rights") {
+        if (selectedUserId && !isSelectedUserSuperadmin && canEditRole) {
+          if (e.detail) e.detail.handled = true;
+          handleSaveUserRights(true);
+        }
+      }
+    };
+    window.addEventListener("gtax:voice_action", handleVoiceSave);
+    return () => window.removeEventListener("gtax:voice_action", handleVoiceSave);
+  });
 
   const handleResetUserOverrides = async () => {
     if (!selectedUserId) return;
@@ -1026,6 +1059,7 @@ export const RolePanel: React.FC<RolePanelProps> = ({
                   <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
                     <button
                       type="button"
+                      data-voice-save="true"
                       onClick={handleSaveUserRights}
                       disabled={saving}
                       className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"

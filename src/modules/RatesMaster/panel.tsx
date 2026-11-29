@@ -216,6 +216,8 @@ export const RatesMasterPanel: React.FC<RatesMasterPanelProps> = ({
   const [isSearching, setIsSearching] = useState(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const itemsPerPage = 20;
+  const modalFormRef = React.useRef<HTMLFormElement | null>(null);
+  const copyFormRef = React.useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
     if (searchTerm) {
@@ -483,9 +485,9 @@ export const RatesMasterPanel: React.FC<RatesMasterPanelProps> = ({
     }, "Do you want to delete?");
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    showConfirm("Do you want to save this record?", async () => {
+  const handleSave = async (e?: React.FormEvent, direct: boolean = false) => {
+    if (e) e.preventDefault();
+    const performSave = async () => {
       let res: any;
       if (activeTab === "company") {
         res = await ApiController.saveCompany(formData, editingItem?.id);
@@ -575,8 +577,31 @@ export const RatesMasterPanel: React.FC<RatesMasterPanelProps> = ({
       } else {
         showError(res.message || "Failed to save record");
       }
-    }, "Do you want to save?");
+    };
+
+    if (direct) {
+      await performSave();
+    } else {
+      showConfirm("Do you want to save this record?", performSave, "Do you want to save?");
+    }
   };
+
+  useEffect(() => {
+    const handleVoiceSave = (e: any) => {
+      const { action } = e.detail || {};
+      if (action !== "save") return;
+      if (isModalOpen) {
+        if (e.detail) e.detail.handled = true;
+        if (modalFormRef.current && !modalFormRef.current.reportValidity()) return;
+        handleSave(undefined, true);
+      } else if (isCopyRateModalOpen) {
+        if (e.detail) e.detail.handled = true;
+        if (copyFormRef.current) copyFormRef.current.requestSubmit();
+      }
+    };
+    window.addEventListener("gtax:voice_action", handleVoiceSave);
+    return () => window.removeEventListener("gtax:voice_action", handleVoiceSave);
+  });
 
   const handleExecuteCopyRate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1275,7 +1300,7 @@ export const RatesMasterPanel: React.FC<RatesMasterPanelProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+            <form ref={modalFormRef} onSubmit={handleSave} className="flex-1 min-h-0 flex flex-col overflow-hidden">
               <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4 text-xs scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-600">
               {/* Common Code & Name */}
               {activeTab !== "fine_rebate" && (
@@ -2388,7 +2413,7 @@ export const RatesMasterPanel: React.FC<RatesMasterPanelProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleExecuteCopyRate} className="p-6 space-y-4">
+            <form ref={copyFormRef} onSubmit={handleExecuteCopyRate} className="p-6 space-y-4">
               <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl text-xs text-amber-900 dark:text-amber-200">
                 <span className="font-bold">Rate Cloning Policy:</span> Universal rates where <code className="font-mono bg-amber-100 dark:bg-amber-900/40 px-1 rounded">fiscal_year_id</code> is null represent the base standard. This action will clone and upsert them into the selected target fiscal year.
               </div>

@@ -82,6 +82,7 @@ export const MessageBox: React.FC<MessageBoxProps> = ({
               </button>
               <button
                 type="button"
+                data-voice-confirm-yes="true"
                 onClick={() => {
                   onClose();
                   if (onConfirm) onConfirm();
@@ -138,6 +139,14 @@ export const useMessageBox = () => {
       confirmText = "Yes",
       cancelText = "No"
     ) => {
+      if (
+        typeof window !== "undefined" &&
+        (window as any).__gtaxVoiceDirectSave &&
+        !message.toLowerCase().includes("delete")
+      ) {
+        onConfirm();
+        return;
+      }
       setState({
         isOpen: true,
         type: "confirm",

@@ -482,6 +482,18 @@ export const OverallCalculationPanel: React.FC<OverallCalculationPanelProps> = (
     }
   };
 
+  useEffect(() => {
+    const handleVoiceSave = (e: any) => {
+      const { action } = e.detail || {};
+      if (action === "save" && activeTab === "calculator" && canSaveCalc && canCalculate && selectedTaxpayerId) {
+        if (e.detail) e.detail.handled = true;
+        handleSaveCalculation();
+      }
+    };
+    window.addEventListener("gtax:voice_action", handleVoiceSave);
+    return () => window.removeEventListener("gtax:voice_action", handleVoiceSave);
+  });
+
   const handlePrint = () => {
     window.print();
   };
@@ -891,6 +903,7 @@ export const OverallCalculationPanel: React.FC<OverallCalculationPanelProps> = (
 
                   {(canSaveCalc && canCalculate) && (
                     <button
+                      data-voice-save="true"
                       onClick={handleSaveCalculation}
                       disabled={savingCalc}
                       className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-600/20 transition-all disabled:opacity-50"

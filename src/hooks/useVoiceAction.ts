@@ -56,6 +56,7 @@ export function useVoiceAction({
         }
       } else if (action === "save") {
         if (onSave) {
+          detail.handled = true;
           onSave(detail);
         }
       }

@@ -286,137 +286,141 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
     }
   };
 
-  // Voice Action 3-parameter listener
-  useEffect(() => {
-    const handleVoiceAction = (e: any) => {
-      const { action, input_value, field_name } = e.detail || {};
-      if (action === "add" || action === "set" || action === "update") {
-        const canonical = normalizeVoiceFieldName(field_name);
-        const rawVal = String(input_value ?? "").trim();
-        if (!rawVal) return;
+  // Voice Action 3-parameter & save listener (ref-backed to avoid stale closures and declaration order issues)
+  const voiceActionHandlerRef = React.useRef<(e: any) => void>(() => {});
+  voiceActionHandlerRef.current = (e: any) => {
+    const { action, input_value, field_name } = e.detail || {};
+    if (action === "add" || action === "set" || action === "update") {
+      const canonical = normalizeVoiceFieldName(field_name);
+      const rawVal = String(input_value ?? "").trim();
+      if (!rawVal) return;
 
-        if (canonical === "fullname") {
-          setTpForm((p: any) => ({ ...p, fullanme: rawVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Full Name set to "${rawVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "taxpayercode") {
-          codeEditedRef.current = true;
-          setTpForm((p: any) => ({ ...p, code: rawVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Taxpayer Code set to "${rawVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "mobile") {
-          setTpForm((p: any) => ({ ...p, mobile_no: rawVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Mobile set to "${rawVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "email") {
-          setTpForm((p: any) => ({ ...p, email: rawVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Email set to "${rawVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "ward") {
-          const wardNum = Number(rawVal.replace(/[^0-9]/g, "")) || 1;
-          setTpForm((p: any) => ({ ...p, ward_no: wardNum }));
-          setStatusMsg({ type: "success", text: `Voice Input: Ward set to "${wardNum}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "pan") {
-          setTpForm((p: any) => ({ ...p, pan_vat_no: rawVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: PAN/VAT set to "${rawVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "citizenship") {
-          setTpForm((p: any) => ({ ...p, citizenship_no: rawVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Citizenship set to "${rawVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "kitta") {
-          setLandForm((p: any) => ({ ...p, kitta_number: rawVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Kitta set to "${rawVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "moth") {
-          setLandForm((p: any) => ({ ...p, moth_number: rawVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Moth set to "${rawVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "landward") {
-          const wardNum = Number(rawVal.replace(/[^0-9]/g, "")) || 1;
-          setLandForm((p: any) => ({ ...p, ward_no: wardNum }));
-          setStatusMsg({ type: "success", text: `Voice Input: Land Ward set to "${wardNum}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "area") {
-          const numVal = Number(rawVal.replace(/[^0-9.]/g, "")) || 1369;
-          setLandForm((p: any) => ({ ...p, area_sqfeet: numVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Land Area set to "${numVal} sq.ft"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "houseno") {
-          setHouseForm((p: any) => ({ ...p, house_no: rawVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: House Number set to "${rawVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "plinth") {
-          const numVal = Number(rawVal.replace(/[^0-9.]/g, "")) || 1200;
-          setHouseForm((p: any) => ({ ...p, plinth_area: numVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Plinth Area set to "${numVal} sq.ft"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "floorno") {
-          const numVal = Number(rawVal.replace(/[^0-9]/g, "")) || 0;
-          setFloorForm((p: any) => ({ ...p, floor_no: numVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Floor Level set to "${numVal}"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-
-        if (canonical === "floorarea") {
-          const numVal = Number(rawVal.replace(/[^0-9.]/g, "")) || 1200;
-          setFloorForm((p: any) => ({ ...p, area_sqfeet: numVal }));
-          setStatusMsg({ type: "success", text: `Voice Input: Floor Area set to "${numVal} sq.ft"` });
-          setTimeout(() => setStatusMsg(null), 4000);
-          return;
-        }
-      } else if (action === "save") {
-        if (currentStep === 1) handleSaveTaxpayerAndContinue(undefined, true);
-        else if (currentStep === 2) handleAddLandParcel({ preventDefault: () => {} } as any);
-        else if (currentStep === 3) handleAddHouseStructure({ preventDefault: () => {} } as any);
-        else if (currentStep === 4) handleAddFloorSlab({ preventDefault: () => {} } as any);
+      if (canonical === "fullname") {
+        setTpForm((p: any) => ({ ...p, fullanme: rawVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Full Name set to "${rawVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
       }
-    };
 
-    window.addEventListener("gtax:voice_action", handleVoiceAction);
-    return () => window.removeEventListener("gtax:voice_action", handleVoiceAction);
-  }, [currentStep, tpForm, landForm, houseForm, floorForm]);
+      if (canonical === "taxpayercode") {
+        codeEditedRef.current = true;
+        setTpForm((p: any) => ({ ...p, code: rawVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Taxpayer Code set to "${rawVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "mobile") {
+        setTpForm((p: any) => ({ ...p, mobile_no: rawVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Mobile set to "${rawVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "email") {
+        setTpForm((p: any) => ({ ...p, email: rawVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Email set to "${rawVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "ward") {
+        const wardNum = Number(rawVal.replace(/[^0-9]/g, "")) || 1;
+        setTpForm((p: any) => ({ ...p, ward_no: wardNum }));
+        setStatusMsg({ type: "success", text: `Voice Input: Ward set to "${wardNum}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "pan") {
+        setTpForm((p: any) => ({ ...p, pan_vat_no: rawVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: PAN/VAT set to "${rawVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "citizenship") {
+        setTpForm((p: any) => ({ ...p, citizenship_no: rawVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Citizenship set to "${rawVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "kitta") {
+        setLandForm((p: any) => ({ ...p, kitta_number: rawVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Kitta set to "${rawVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "moth") {
+        setLandForm((p: any) => ({ ...p, moth_number: rawVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Moth set to "${rawVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "landward") {
+        const wardNum = Number(rawVal.replace(/[^0-9]/g, "")) || 1;
+        setLandForm((p: any) => ({ ...p, ward_no: wardNum }));
+        setStatusMsg({ type: "success", text: `Voice Input: Land Ward set to "${wardNum}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "area") {
+        const numVal = Number(rawVal.replace(/[^0-9.]/g, "")) || 1369;
+        setLandForm((p: any) => ({ ...p, area_sqfeet: numVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Land Area set to "${numVal} sq.ft"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "houseno") {
+        setHouseForm((p: any) => ({ ...p, house_no: rawVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: House Number set to "${rawVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "plinth") {
+        const numVal = Number(rawVal.replace(/[^0-9.]/g, "")) || 1200;
+        setHouseForm((p: any) => ({ ...p, plinth_area: numVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Plinth Area set to "${numVal} sq.ft"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "floorno") {
+        const numVal = Number(rawVal.replace(/[^0-9]/g, "")) || 0;
+        setFloorForm((p: any) => ({ ...p, floor_no: numVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Floor Level set to "${numVal}"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+
+      if (canonical === "floorarea") {
+        const numVal = Number(rawVal.replace(/[^0-9.]/g, "")) || 1200;
+        setFloorForm((p: any) => ({ ...p, area_sqfeet: numVal }));
+        setStatusMsg({ type: "success", text: `Voice Input: Floor Area set to "${numVal} sq.ft"` });
+        setTimeout(() => setStatusMsg(null), 4000);
+        return;
+      }
+    } else if (action === "save") {
+      if (e.detail) e.detail.handled = true;
+      if (currentStep === 1) handleSaveTaxpayerAndContinue(undefined, true);
+      else if (currentStep === 2) handleAddLandParcel(undefined, true);
+      else if (currentStep === 3) handleAddHouseStructure(undefined, true);
+      else if (currentStep === 4) handleAddFloorSlab(undefined, true);
+      else if (currentStep === 5) handleSaveFinalCalculation(true);
+    }
+  };
+
+  useEffect(() => {
+    const listener = (e: any) => voiceActionHandlerRef.current(e);
+    window.addEventListener("gtax:voice_action", listener);
+    return () => window.removeEventListener("gtax:voice_action", listener);
+  }, []);
 
   // =========================================================================
   // STEP 1: SAVE TAXPAYER & CONTINUE TO LANDS
@@ -494,10 +498,10 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
   // =========================================================================
   // STEP 2: ADD LAND (CAN BE MULTIPLE)
   // =========================================================================
-  const handleAddLandParcel = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddLandParcel = async (e?: React.FormEvent, direct: boolean = false) => {
+    if (e) e.preventDefault();
     if (!taxpayerId) return;
-    showConfirm("Do you want to save land parcel details?", async () => {
+    const performSave = async () => {
       setLoading(true);
       setStatusMsg(null);
       try {
@@ -550,7 +554,13 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
       } finally {
         setLoading(false);
       }
-    }, "Do you want to save?");
+    };
+
+    if (direct) {
+      await performSave();
+    } else {
+      showConfirm("Do you want to save land parcel details?", performSave, "Do you want to save?");
+    }
   };
 
   const handleObtainLandValue = async (land: any) => {
@@ -593,10 +603,10 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
   // =========================================================================
   // STEP 3: ADD HOUSE (CAN BE MULTIPLE, LINKED TO LAND)
   // =========================================================================
-  const handleAddHouseStructure = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddHouseStructure = async (e?: React.FormEvent, direct: boolean = false) => {
+    if (e) e.preventDefault();
     if (!taxpayerId) return;
-    showConfirm("Do you want to save house structure?", async () => {
+    const performSave = async () => {
       setLoading(true);
       setStatusMsg(null);
       try {
@@ -679,7 +689,13 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
       } finally {
         setLoading(false);
       }
-    }, "Do you want to save?");
+    };
+
+    if (direct) {
+      await performSave();
+    } else {
+      showConfirm("Do you want to save house structure?", performSave, "Do you want to save?");
+    }
   };
 
   const handleObtainHouseValue = async (house: any) => {
@@ -722,8 +738,8 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
   // =========================================================================
   // STEP 4: ADD FLOOR (CAN BE MULTIPLE, LINKED TO HOUSE)
   // =========================================================================
-  const handleAddFloorSlab = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddFloorSlab = async (e?: React.FormEvent, direct: boolean = false) => {
+    if (e) e.preventDefault();
     if (!taxpayerId) return;
     const targetHouseId = floorForm.house_id || houses[0]?.id;
     if (!targetHouseId) {
@@ -731,7 +747,7 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
       setStatusMsg({ type: "error", text: "Please select a house for this floor." });
       return;
     }
-    showConfirm("Do you want to save floor details?", async () => {
+    const performSave = async () => {
       setLoading(true);
       setStatusMsg(null);
       try {
@@ -775,7 +791,13 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
       } finally {
         setLoading(false);
       }
-    }, "Do you want to save?");
+    };
+
+    if (direct) {
+      await performSave();
+    } else {
+      showConfirm("Do you want to save floor details?", performSave, "Do you want to save?");
+    }
   };
 
   const handleObtainFloorValue = async (floor: any) => {
@@ -1035,9 +1057,10 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
   const sanitationFee = 200;
   const grandTotalTaxPayable = calculatedIptTax + sanitationFee;
 
-  const handleSaveFinalCalculation = async () => {
+  const handleSaveFinalCalculation = async (directOrEvent?: boolean | React.MouseEvent) => {
+    const direct = directOrEvent === true;
     if (!taxpayerId) return;
-    showConfirm("Do you want to save this property tax assessment calculation?", async () => {
+    const performSave = async () => {
       setIsSavingFinal(true);
       setStatusMsg(null);
       try {
@@ -1097,7 +1120,13 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
       } finally {
         setIsSavingFinal(false);
       }
-    }, "Do you want to save?");
+    };
+
+    if (direct) {
+      await performSave();
+    } else {
+      showConfirm("Do you want to save this property tax assessment calculation?", performSave, "Do you want to save?");
+    }
   };
 
   const handleResetWizard = () => {
@@ -1159,9 +1188,11 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  data-voice-preserve-focus="true"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => window.dispatchEvent(new CustomEvent("gtax:toggle_voice"))}
                   className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors cursor-pointer whitespace-nowrap group"
-                  title="Toggle Continuous Auto Voice Command (Speak 'add [val] as [field]', 'save taxpayer')"
+                  title="Toggle Continuous Auto Voice Command (Click any field and speak 'rajan', 'add 899', or 'save')"
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   <Mic className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
@@ -1188,6 +1219,8 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  data-voice-preserve-focus="true"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => window.dispatchEvent(new CustomEvent("gtax:toggle_voice"))}
                   className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors cursor-pointer whitespace-nowrap group"
                   title="Toggle Continuous Auto Voice Command"
