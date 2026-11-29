@@ -114,7 +114,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                 <span>256-Bit SSL Encrypted</span>
               </span>
-              <span>FY 2081/82 BS</span>
+              {/* <span>FY 2081/82 BS</span> */}
             </div>
           </div>
         </div>
