@@ -27,7 +27,11 @@ import {
   RefreshCw,
   Zap,
   Server,
-  CheckCircle2
+  CheckCircle2,
+  BookOpen,
+  Code,
+  Copy,
+  HelpCircle
 } from "lucide-react";
 
 interface UserMenuProps {
@@ -62,6 +66,8 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   const [editableVoiceConfig, setEditableVoiceConfig] = useState<any>(voiceCommandConfig);
   const [savingVoiceConfig, setSavingVoiceConfig] = useState(false);
   const [voiceConfigMsg, setVoiceConfigMsg] = useState<string | null>(null);
+  const [voiceModalTab, setVoiceModalTab] = useState<"fields" | "guide">("fields");
+  const [copiedCode, setCopiedCode] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -731,7 +737,36 @@ export const UserMenu: React.FC<UserMenuProps> = ({
               </button>
             </div>
 
-            <div className="space-y-4 text-xs">
+            {/* Tab Navigation */}
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+              <button
+                type="button"
+                onClick={() => setVoiceModalTab("fields")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  voiceModalTab === "fields"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>Field Mappings &amp; Schema</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setVoiceModalTab("guide")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  voiceModalTab === "guide"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>How It Works &amp; Developer Guide</span>
+              </button>
+            </div>
+
+            {voiceModalTab === "fields" ? (
+              <div className="space-y-4 text-xs">
               {voiceConfigMsg && (
                 <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
                   voiceConfigMsg.includes("success")
@@ -807,6 +842,95 @@ export const UserMenu: React.FC<UserMenuProps> = ({
                 ))}
               </div>
             </div>
+            ) : (
+              <div className="space-y-4 text-xs">
+                {/* Guide: The 3 Parameters */}
+                <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+                  <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                    <Zap className="w-4 h-4 text-emerald-500" />
+                    <span>How 3-Parameter Voice-to-Action Works</span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-xs">
+                    Whenever voice commands are spoken, the engine extracts three parameters before any query can reach the AI chatbot:
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px]">
+                    <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                      <div className="font-bold text-emerald-700 dark:text-emerald-300">1. action</div>
+                      <div className="text-[10px] text-emerald-800 dark:text-emerald-200 mt-1 font-sans">
+                        Operation trigger: <code>add</code>, <code>set</code>, <code>save</code>, or <code>open</code>.
+                      </div>
+                    </div>
+                    <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-800">
+                      <div className="font-bold text-indigo-700 dark:text-indigo-300">2. input_value</div>
+                      <div className="text-[10px] text-indigo-800 dark:text-indigo-200 mt-1 font-sans">
+                        Value to input into the field (e.g. <code>tp-009</code>, <code>rajesh</code>, <code>9841234567</code>).
+                      </div>
+                    </div>
+                    <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800">
+                      <div className="font-bold text-amber-700 dark:text-amber-300">3. field_name</div>
+                      <div className="text-[10px] text-amber-800 dark:text-amber-200 mt-1 font-sans">
+                        Target field key (e.g. <code>taxpayercode</code>, <code>fullname</code>, <code>mobile</code>, <code>kitta</code>).
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Guide: Step-by-Step for Other Forms */}
+                <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                      <Code className="w-4 h-4 text-indigo-500" />
+                      <span>How to Add Voice-to-Action in Other Forms</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const snippet = `import { useVoiceAction } from "../hooks/useVoiceAction.ts";\\n\\n// Inside your React Form Component:\\nuseVoiceAction({\\n  onAdd: (canonicalField, inputValue) => {\\n    if (canonicalField === "fullname") setForm(p => ({ ...p, name: inputValue }));\\n    if (canonicalField === "mobile") setForm(p => ({ ...p, phone: inputValue }));\\n  },\\n  onSave: () => handleDirectSave()\\n});`;
+                        navigator.clipboard.writeText(snippet);
+                        setCopiedCode(true);
+                        setTimeout(() => setCopiedCode(false), 2500);
+                      }}
+                      className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 flex items-center gap-1 cursor-pointer transition-all"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>{copiedCode ? "Copied!" : "Copy Hook Snippet"}</span>
+                    </button>
+                  </div>
+
+                  <ol className="list-decimal list-inside space-y-2 text-slate-700 dark:text-slate-300 leading-relaxed text-xs">
+                    <li>
+                      <strong>Register fields:</strong> In the <em>Field Mappings</em> tab above or <code>src/config/voiceCommandConfig.json</code>, add your menu name and input fields.
+                    </li>
+                    <li>
+                      <strong>Use the Hook:</strong> In your form component, import and call <code>useVoiceAction</code>:
+                    </li>
+                  </ol>
+
+                  <pre className="p-3 bg-slate-900 text-slate-100 rounded-xl font-mono text-[11px] overflow-x-auto leading-relaxed border border-slate-800">
+{`import { useVoiceAction } from "../hooks/useVoiceAction.ts";
+
+export const MyForm = () => {
+  const [form, setForm] = useState({ name: "", phone: "" });
+
+  useVoiceAction({
+    onAdd: (canonicalField, inputValue) => {
+      if (canonicalField === "fullname") setForm(p => ({ ...p, name: inputValue }));
+      if (canonicalField === "mobile") setForm(p => ({ ...p, phone: inputValue }));
+    },
+    onSave: () => handleSaveRecord()
+  });
+
+  return (/* Your Form JSX */);
+};`}
+                  </pre>
+
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    📖 Complete technical documentation, speech variations, and event diagrams are saved at:{" "}
+                    <code className="text-emerald-600 dark:text-emerald-400 font-semibold">docs/VOICE_TO_ACTION_GUIDE.md</code>
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <button

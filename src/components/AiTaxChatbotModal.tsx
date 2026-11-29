@@ -28,6 +28,7 @@ import {
 import { ApiController } from "../api/controller.ts";
 import { SupportedLang, translations } from "../utils/i18n.ts";
 import { useMessageBox } from "./MessageBox.tsx";
+import { parseVoiceActionCommand } from "../utils/voiceCommandParser.ts";
 
 export interface ChatMessage {
   id: string;
@@ -283,72 +284,50 @@ export const AiTaxChatbotModal: React.FC<AiTaxChatbotModalProps> = ({
     }
 
     // =========================================================================
-    // 2. Intent: "open taxpayer" / "taxpayer" / "नयाँ करदाता"
+    // 2. Voice-to-Action 3-Parameter Parsing ("add X as Y", "save taxpayer", etc.)
+    // MUST be evaluated first so it doesn't get captured by generic keywords,
+    // and IMMEDIATELY closes the chatbot modal so user sees the form filled!
+    // =========================================================================
+    const voiceAction = parseVoiceActionCommand(query);
+    if (voiceAction) {
+      onOpenNewTaxpayer();
+      window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: voiceAction }));
+      setIsProcessing(false);
+      if (voiceAction.action === "save") {
+        speakText("Saving record and advancing.");
+      } else {
+        speakText(`Added ${voiceAction.input_value} in ${voiceAction.field_name}`);
+      }
+      onClose();
+      return;
+    }
+
+    // =========================================================================
+    // 3. Intent: "open taxpayer" / "new taxpayer" / "नयाँ करदाता"
     // Requirement: It should open taxpayer registration AND close that chat box!
     // =========================================================================
     const openTaxpayerKeywords = [
       "open taxpayer",
       "open tax payer",
       "open taxpayer form",
+      "open new taxpayer",
       "new taxpayer",
       "create taxpayer",
-      "add taxpayer",
       "register taxpayer",
-      "new citizen",
-      "taxpayer",
-      "करदाता",
+      "taxpayer registration",
       "नयाँ करदाता",
       "करदाता खोल्नुहोस्",
       "करदाता दर्ता",
       "नया करदाता"
     ];
 
-    const isOpenTaxpayerIntent = openTaxpayerKeywords.some((kw) => lower.includes(kw));
+    const isOpenTaxpayerIntent = openTaxpayerKeywords.some((kw) => lower === kw || lower.startsWith(kw + " ") || lower.endsWith(" " + kw));
 
     if (isOpenTaxpayerIntent) {
       speakText("Opening Taxpayer Registration form and closing chat box.");
       onOpenNewTaxpayer();
       setIsProcessing(false);
       onClose();
-      return;
-    }
-
-    // =========================================================================
-    // Voice-to-Action 3-Parameter Parsing ("add X as Y", "save taxpayer", etc.)
-    // =========================================================================
-    const addParamMatch = lower.match(/(?:add|set|update)\s+["']?([^"']+)["']?\s+(?:as|to)\s+["']?([a-zA-Z0-9_-]+)["']?/i);
-    if (addParamMatch) {
-      const inputValue = addParamMatch[1].trim();
-      const fieldName = addParamMatch[2].trim().toLowerCase();
-      const voiceAction = { action: "add", input_value: inputValue, field_name: fieldName };
-      window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: voiceAction }));
-
-      const botMsg: ChatMessage = {
-        id: `bot-${Date.now()}`,
-        sender: "bot",
-        text: `✅ Voice-to-Action executed:\n• Action: add\n• Field Name: ${fieldName}\n• Input Value: ${inputValue}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      };
-      setMessages((prev) => [...prev, botMsg]);
-      setIsProcessing(false);
-      speakText(`Added ${inputValue} to ${fieldName}`);
-      return;
-    }
-
-    const isSaveIntent = lower.includes("save taxpayer") || lower.includes("save record") || lower.includes("save land") || lower.includes("save house") || lower.includes("save floor") || lower === "save";
-    if (isSaveIntent) {
-      const voiceAction = { action: "save", field_name: "taxpayer", input_value: "" };
-      window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: voiceAction }));
-
-      const botMsg: ChatMessage = {
-        id: `bot-${Date.now()}`,
-        sender: "bot",
-        text: `✅ Voice-to-Action triggered: Saving record and advancing to next step.`,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      };
-      setMessages((prev) => [...prev, botMsg]);
-      setIsProcessing(false);
-      speakText("Saving record and advancing.");
       return;
     }
 

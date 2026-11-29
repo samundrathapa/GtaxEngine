@@ -44,6 +44,7 @@ import { useIdleSessionTimeout } from "./hooks/useIdleSessionTimeout.ts";
 import { IdleSessionWarningModal } from "./components/IdleSessionWarningModal.tsx";
 import { useMessageBox } from "./components/MessageBox.tsx";
 import { ApiController } from "./api/controller.ts";
+import { parseVoiceActionCommand } from "./utils/voiceCommandParser.ts";
 import {
   LayoutDashboard,
   Layers,
@@ -499,15 +500,42 @@ export default function App() {
   const executeVoiceCommand = (command: string) => {
     const lower = command.toLowerCase().trim();
 
-    // 1. "open taxpayer" / "taxpayer" -> opens taxpayer registration form and closes chat box
-    if (
-      lower.includes("open taxpayer") ||
-      lower.includes("open tax payer") ||
-      lower.includes("new taxpayer") ||
-      lower.includes("taxpayer") ||
-      lower.includes("नयाँ करदाता") ||
-      lower.includes("करदाता")
-    ) {
+    // 0. Voice-to-Action 3-Parameter Check ("add X as Y", "save taxpayer", etc.)
+    // Evaluated FIRST so commands like "add rajesh as fullname" or "add tp-009 as taxpayercode"
+    // directly update fields and NEVER open the AI Tax Assistant modal!
+    const voiceAction = parseVoiceActionCommand(command);
+    if (voiceAction) {
+      if (activeTab !== "new_taxpayer") {
+        setActiveTab("new_taxpayer");
+      }
+      setIsAiChatbotOpen(false);
+      window.dispatchEvent(new CustomEvent("gtax:voice_action", { detail: voiceAction }));
+
+      if (voiceAction.action === "save") {
+        speakAudio("Saving record and advancing.");
+        setHeaderVoiceNotice("Voice Action: Saving Record & Advancing...");
+      } else {
+        const displayLabel = voiceAction.field_name;
+        speakAudio(`Added ${voiceAction.input_value} in ${displayLabel}`);
+        setHeaderVoiceNotice(`Voice Action: Set ${displayLabel} = "${voiceAction.input_value}"`);
+      }
+      setTimeout(() => setHeaderVoiceNotice(null), 3500);
+      return;
+    }
+
+    // 1. "open taxpayer" / "new taxpayer" -> opens taxpayer registration form and closes chat box
+    const isOpenTaxpayer =
+      lower === "open taxpayer" ||
+      lower === "open tax payer" ||
+      lower === "open new taxpayer" ||
+      lower === "open taxpayer form" ||
+      lower === "new taxpayer" ||
+      lower === "taxpayer registration" ||
+      lower === "नयाँ करदाता" ||
+      lower === "करदाता खोल्नुहोस्" ||
+      lower === "करदाता दर्ता";
+
+    if (isOpenTaxpayer) {
       setActiveTab("new_taxpayer");
       setIsAiChatbotOpen(false);
       speakAudio("Opening taxpayer registration form.");
@@ -518,9 +546,10 @@ export default function App() {
 
     // 2. "close chat" / "close assistant" -> closes chat box
     if (
-      lower.includes("close chat") ||
-      lower.includes("close assistant") ||
-      lower.includes("close box") ||
+      lower === "close chat" ||
+      lower === "close assistant" ||
+      lower === "close box" ||
+      lower.startsWith("close ") ||
       lower.includes("बन्द")
     ) {
       setIsAiChatbotOpen(false);
@@ -531,7 +560,7 @@ export default function App() {
     }
 
     // 3. "open chat" / "open assistant"
-    if (lower.includes("open chat") || lower.includes("open assistant")) {
+    if (lower === "open chat" || lower === "open assistant" || lower.startsWith("open assistant")) {
       setInitialChatQuery("");
       setIsAiChatbotOpen(true);
       speakAudio("Opening AI Tax Assistant.");
@@ -557,7 +586,6 @@ export default function App() {
 
     // 5. "add landrate 1 to land rate" -> opens chat and auto-inserts Land Rate
     if (
-      (lower.includes("add") || lower.includes("insert") || lower.includes("create")) &&
       (lower.includes("landrate") || lower.includes("land rate") || lower.includes("जग्गा दर"))
     ) {
       setInitialChatQuery(command);

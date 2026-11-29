@@ -28,6 +28,7 @@ import {
   Edit2
 } from "lucide-react";
 import { useMessageBox } from "../../components/MessageBox.tsx";
+import { normalizeVoiceFieldName } from "../../utils/voiceCommandParser.ts";
 
 interface OneDoorRegistrationModalProps {
   isOpen: boolean;
@@ -289,41 +290,126 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
     const handleVoiceAction = (e: any) => {
       const { action, input_value, field_name } = e.detail || {};
       if (action === "add" || action === "set" || action === "update") {
-        const fn = (field_name || "").toLowerCase();
-        if (fn.includes("code") || fn.includes("taxpayer")) {
+        const canonical = normalizeVoiceFieldName(field_name);
+        const rawVal = String(input_value ?? "").trim();
+        if (!rawVal) return;
+
+        if (canonical === "fullname") {
+          setTpForm((p: any) => ({ ...p, fullanme: rawVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Full Name set to "${rawVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "taxpayercode") {
           codeEditedRef.current = true;
-          setTpForm((p: any) => ({ ...p, code: input_value }));
-        } else if (fn.includes("name") || fn.includes("fullname") || fn.includes("fullanme")) {
-          setTpForm((p: any) => ({ ...p, fullanme: input_value }));
-        } else if (fn.includes("mobile") || fn.includes("phone")) {
-          setTpForm((p: any) => ({ ...p, mobile_no: input_value }));
-        } else if (fn.includes("email")) {
-          setTpForm((p: any) => ({ ...p, email: input_value }));
-        } else if (fn.includes("ward")) {
-          setTpForm((p: any) => ({ ...p, ward_no: Number(input_value) || 1 }));
-        } else if (fn.includes("pan")) {
-          setTpForm((p: any) => ({ ...p, pan_vat_no: input_value }));
-        } else if (fn.includes("citizenship")) {
-          setTpForm((p: any) => ({ ...p, citizenship_no: input_value }));
-        } else if (fn.includes("kitta")) {
-          setLandForm((p: any) => ({ ...p, kitta_number: input_value }));
-        } else if (fn.includes("moth")) {
-          setLandForm((p: any) => ({ ...p, moth_number: input_value }));
-        } else if (fn.includes("area")) {
-          setLandForm((p: any) => ({ ...p, area_sqfeet: Number(input_value) || 1369 }));
-        } else if (fn.includes("house")) {
-          setHouseForm((p: any) => ({ ...p, house_no: input_value }));
-        } else if (fn.includes("plinth")) {
-          setHouseForm((p: any) => ({ ...p, plinth_area: Number(input_value) || 1200 }));
-        } else if (fn.includes("floor")) {
-          setFloorForm((p: any) => ({ ...p, floor_no: Number(input_value) || 0 }));
+          setTpForm((p: any) => ({ ...p, code: rawVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Taxpayer Code set to "${rawVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "mobile") {
+          setTpForm((p: any) => ({ ...p, mobile_no: rawVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Mobile set to "${rawVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "email") {
+          setTpForm((p: any) => ({ ...p, email: rawVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Email set to "${rawVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "ward") {
+          const wardNum = Number(rawVal.replace(/[^0-9]/g, "")) || 1;
+          setTpForm((p: any) => ({ ...p, ward_no: wardNum }));
+          setStatusMsg({ type: "success", text: `Voice Input: Ward set to "${wardNum}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "pan") {
+          setTpForm((p: any) => ({ ...p, pan_vat_no: rawVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: PAN/VAT set to "${rawVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "citizenship") {
+          setTpForm((p: any) => ({ ...p, citizenship_no: rawVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Citizenship set to "${rawVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "kitta") {
+          setLandForm((p: any) => ({ ...p, kitta_number: rawVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Kitta set to "${rawVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "moth") {
+          setLandForm((p: any) => ({ ...p, moth_number: rawVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Moth set to "${rawVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "landward") {
+          const wardNum = Number(rawVal.replace(/[^0-9]/g, "")) || 1;
+          setLandForm((p: any) => ({ ...p, ward_no: wardNum }));
+          setStatusMsg({ type: "success", text: `Voice Input: Land Ward set to "${wardNum}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "area") {
+          const numVal = Number(rawVal.replace(/[^0-9.]/g, "")) || 1369;
+          setLandForm((p: any) => ({ ...p, area_sqfeet: numVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Land Area set to "${numVal} sq.ft"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "houseno") {
+          setHouseForm((p: any) => ({ ...p, house_no: rawVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: House Number set to "${rawVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "plinth") {
+          const numVal = Number(rawVal.replace(/[^0-9.]/g, "")) || 1200;
+          setHouseForm((p: any) => ({ ...p, plinth_area: numVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Plinth Area set to "${numVal} sq.ft"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "floorno") {
+          const numVal = Number(rawVal.replace(/[^0-9]/g, "")) || 0;
+          setFloorForm((p: any) => ({ ...p, floor_no: numVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Floor Level set to "${numVal}"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
+        }
+
+        if (canonical === "floorarea") {
+          const numVal = Number(rawVal.replace(/[^0-9.]/g, "")) || 1200;
+          setFloorForm((p: any) => ({ ...p, area_sqfeet: numVal }));
+          setStatusMsg({ type: "success", text: `Voice Input: Floor Area set to "${numVal} sq.ft"` });
+          setTimeout(() => setStatusMsg(null), 4000);
+          return;
         }
       } else if (action === "save") {
-        const dummyEvent = { preventDefault: () => {} } as any;
-        if (currentStep === 1) handleSaveTaxpayerAndContinue(dummyEvent);
-        else if (currentStep === 2) handleAddLandParcel(dummyEvent);
-        else if (currentStep === 3) handleAddHouseStructure(dummyEvent);
-        else if (currentStep === 4) handleAddFloorSlab(dummyEvent);
+        if (currentStep === 1) handleSaveTaxpayerAndContinue(undefined, true);
+        else if (currentStep === 2) handleAddLandParcel({ preventDefault: () => {} } as any);
+        else if (currentStep === 3) handleAddHouseStructure({ preventDefault: () => {} } as any);
+        else if (currentStep === 4) handleAddFloorSlab({ preventDefault: () => {} } as any);
       }
     };
 
@@ -334,14 +420,14 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
   // =========================================================================
   // STEP 1: SAVE TAXPAYER & CONTINUE TO LANDS
   // =========================================================================
-  const handleSaveTaxpayerAndContinue = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveTaxpayerAndContinue = async (e?: React.FormEvent, direct: boolean = false) => {
+    if (e) e.preventDefault();
     if (!tpForm.fullanme || !tpForm.mobile_no) {
       showError("Please enter Full Name and Mobile Number.");
       setStatusMsg({ type: "error", text: "Please enter Full Name and Mobile Number." });
       return;
     }
-    showConfirm("Do you want to save taxpayer details?", async () => {
+    const performSave = async () => {
       setLoading(true);
       setStatusMsg(null);
       try {
@@ -395,7 +481,13 @@ export const OneDoorRegistrationModal: React.FC<OneDoorRegistrationModalProps> =
       } finally {
         setLoading(false);
       }
-    }, "Do you want to save?");
+    };
+
+    if (direct) {
+      await performSave();
+    } else {
+      showConfirm("Do you want to save taxpayer details?", performSave);
+    }
   };
 
   // =========================================================================
